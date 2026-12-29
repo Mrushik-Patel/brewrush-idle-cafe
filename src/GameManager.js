@@ -1,0 +1,960 @@
+import {
+  STATIONS,
+  STAFF_DEFS,
+  UPGRADE_DEFS,
+  LOCATIONS,
+  MISSIONS,
+  DAILY_REWARDS,
+  TUTORIAL_STEPS,
+  formatMoney,
+  formatDuration,
+} from './config.js';
+import { SaveManager } from './SaveManager.js';
+import { EconomyManager } from './EconomyManager.js';
+import { AudioManager } from './AudioManager.js';
+import { AdService, PurchaseService } from './AdService.js';
+import { SceneManager } from './SceneManager.js';
+import { StationManager } from './StationManager.js';
+import { CustomerManager } from './CustomerManager.js';
+import { StaffManager } from './StaffManager.js';
+import { PROPERTIES, AI_INVESTORS, FACTORIES } from './empireConfig.js';
+import { EmpireManager } from './EmpireManager.js';
+import { NotificationService } from './NotificationService.js';
+import { AnalyticsService } from './AnalyticsService.js';
+
+const saveMgr = new SaveManager();
+const economy = new EconomyManager();
+const audio = new AudioManager();
+const purchases = new PurchaseService();
+const empireMgr = new EmpireManager();
+const notifications = new NotificationService();
+const analytics = new AnalyticsService();
+
+let state = saveMgr.load();
+empireMgr.ensure(state);
+audio.configure(state.settings);
+let activeEmpireTab = 'properties';
+
+let activeTab = null;
+let bulkMode = '1';
+let toastTimer = null;
+let vipTimer = 26;
+let vipActive = false;
+let pendingOffline = 0;
+let adTimer = null;
+let adCancelFn = null;
+
+// Elements
+const fxLayer = document.getElementById('fx-layer');
+const overlayLayer = document.getElementById('overlay-layer');
+const orderEls = new Map();
+const stationBarEls = new Map();
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), 2200);
+}
+
+function spawnFloatText(x, y, text) {
+  const el = document.createElement('div');
+  el.className = 'float-text';
+  el.textContent = text;
+  el.style.left = `${x}px`;
+  el.style.top = `${y}px`;
+  fxLayer.appendChild(el);
+  setTimeout(() => el.remove(), 920);
+}
+
+// Ad Service wired to Dev Mock Modal
+const adService = new AdService(
+  (label, { durationSec, onComplete, onCancel }) => {
+    const modal = document.getElementById('modal-ad');
+    document.getElementById('ad-title').textContent = label;
+    document.getElementById('ad-bar').style.width = '0%';
+    document.getElementById('ad-countdown').textContent = Math.ceil(durationSec);
+    modal.classList.remove('hidden');
+    adCancelFn = onCancel;
+
+    const start = performance.now();
+    clearInterval(adTimer);
+    adTimer = setInterval(() => {
+      const elapsed = (performance.now() - start) / 1000;
+      const pct = Math.min(100, (elapsed / durationSec) * 100);
+      document.getElementById('ad-bar').style.width = `${pct}%`;
+      document.getElementById('ad-countdown').textContent = Math.max(0, Math.ceil(durationSec - elapsed));
+      if (elapsed >= durationSec) {
+        clearInterval(adTimer);
+        onComplete();
+      }
+    }, 60);
+  },
+  () => {
+    clearInterval(adTimer);
+    document.getElementById('modal-ad').classList.add('hidden');
+  }
+);
+
+document.getElementById('btn-ad-cancel').addEventListener('click', () => {
+  if (adCancelFn) adCancelFn();
+  showToast('Ad cancelled — no reward granted');
+});
+
+// 3D Managers
+const sceneMgr = new SceneManager(document.getElementById('canvas-wrap'), (hit) => {
+  audio.unlock();
+  if (hit.type === 'vip') {
+    onVipClicked();
+    return;
+  }
+  if (hit.type === 'station') {
+    handleStationTap(hit.stationId);
+  }
+});
+
+sceneMgr.setQuality(state.settings.graphics);
+sceneMgr.applyLocation(economy.getLocation(state));
+
+const stationMgr = new StationManager(sceneMgr, economy);
+const customerMgr = new CustomerManager(sceneMgr);
+const staffMgr = new StaffManager(sceneMgr);
+
+stationMgr.syncWithState(state);
+staffMgr.syncWithState(state);
+
+function gainCash(amount, screenPos, labelPrefix = '+$') {
+  state.cash += amount;
+  state.totalEarned += amount;
+  if (screenPos && screenPos.visible) {
+    spawnFloatText(screenPos.x, screenPos.y, `${labelPrefix}${formatMoney(amount)}`);
+  }
+}
+
+function gainXp(amt) {
+  state.xp += amt;
+  const need = state.level * 120;
+  if (state.xp >= need) {
+    state.xp -= need;
+    state.level++;
+    state.gems += 5;
+    audio.playUnlock();
+    showToast(`🎉 Cafe Level ${state.level}! +5 ◆`);
+  }
+}
+
+function deliverStationOrder(stationId) {
+  const customerId = stationMgr.claimReady(stationId);
+  if (!customerId) return;
+  const res = customerMgr.completeOrder(customerId);
+  const st = STATIONS.find((s) => s.id === stationId);
+  if (!res || !st) return;
+
+  let payout = economy.getStationPrice(st, state);
+  const isTip = Math.random() < economy.getTipChance(state);
+  if (isTip) payout *= 1.5;
+
+  audio.playCash();
+  gainCash(payout, res.screen, isTip ? 'TIP +$' : '+$');
+  state.totalServed++;
+  gainXp(25);
+  advanceTutorialIfNeeded('serve');
+  saveMgr.save(state);
+}
+
+function handleStationTap(stationId) {
+  if ((state.stations[stationId] || 0) <= 0) {
+    showToast('Unlock this station in the Stations tab!');
+    return;
+  }
+  const rt = stationMgr.runtime.get(stationId);
+  if (!rt) return;
+
+  if (rt.state === 'ready') {
+    deliverStationOrder(stationId);
+    return;
+  }
+  if (rt.state === 'preparing') {
+    audio.playBrew();
+    stationMgr.boostManual(stationId, 0.9);
+    return;
+  }
+  if (rt.state === 'idle') {
+    const waiting = customerMgr.getWaitingForStation(stationId);
+    if (waiting && stationMgr.startOrder(stationId, waiting.id, state)) {
+      waiting.assigned = true;
+      waiting.state = 'waiting';
+      audio.playBrew();
+      advanceTutorialIfNeeded('tap');
+    } else {
+      sceneMgr.pulseStation(stationId, false);
+      showToast('No customer waiting for this item yet');
+    }
+  }
+}
+
+function onVipClicked() {
+  if (!vipActive) return;
+  const offer = Math.max(120, Math.floor(economy.getAutomatedIncomePerSec(state) * 40));
+  adService.showRewarded(`VIP Investor: +$${formatMoney(offer)}`, {
+    onReward: () => {
+      vipActive = false;
+      vipTimer = 55;
+      sceneMgr.setVipVisible(false);
+      audio.playUnlock();
+      state.cash += offer;
+      state.totalEarned += offer;
+      showToast(`💼 Investor funded +$${formatMoney(offer)}!`);
+      saveMgr.save(state);
+      renderHud();
+    },
+  });
+}
+
+// Tutorial & Missions
+function advanceTutorialIfNeeded(event) {
+  if (state.tutorialDone) return;
+  if (event === 'tap' && state.tutorialStep === 0) state.tutorialStep = 1;
+  if (event === 'serve' && state.tutorialStep <= 1) state.tutorialStep = 2;
+  if (event === 'upgrade' && state.tutorialStep <= 2) state.tutorialStep = 3;
+  if (event === 'barista' && state.tutorialStep <= 3) state.tutorialStep = 4;
+  if (event === 'latte' && state.tutorialStep <= 4) {
+    state.tutorialDone = true;
+    showToast('✨ Tutorial Complete! Have fun!');
+  }
+}
+
+function getMissionProgress(m) {
+  if (m.type === 'served') return state.totalServed;
+  if (m.type === 'earned') return state.totalEarned;
+  if (m.type === 'station_espresso') return state.stations.espresso || 0;
+  if (m.type === 'station_iced_latte') return state.stations.iced_latte || 0;
+  if (m.type === 'upgrade_seating') return state.upgrades.seating || 0;
+  if (m.type === 'staff_total') return Object.values(state.staff).reduce((a, b) => a + b, 0);
+  return 0;
+}
+
+function renderObjectiveBanner() {
+  const banner = document.getElementById('objective-banner');
+  const txt = document.getElementById('objective-text');
+  const btn = document.getElementById('objective-claim');
+
+  // Check claimable mission first
+  const nextMission = MISSIONS.find((m) => !state.claimedMissions.includes(m.id));
+  if (nextMission) {
+    const prog = getMissionProgress(nextMission);
+    if (prog >= nextMission.target) {
+      banner.classList.remove('hidden');
+      txt.textContent = `✅ ${nextMission.label}`;
+      btn.classList.remove('hidden');
+      btn.onclick = () => {
+        state.claimedMissions.push(nextMission.id);
+        state.cash += nextMission.rewardCash;
+        state.gems += nextMission.rewardGems;
+        audio.playUnlock();
+        showToast(`Reward: +$${formatMoney(nextMission.rewardCash)} & +${nextMission.rewardGems} ◆`);
+        saveMgr.save(state);
+        renderAll();
+      };
+      return;
+    }
+  }
+
+  btn.classList.add('hidden');
+  if (!state.tutorialDone && TUTORIAL_STEPS[state.tutorialStep]) {
+    banner.classList.remove('hidden');
+    txt.textContent = TUTORIAL_STEPS[state.tutorialStep].text;
+  } else if (nextMission) {
+    const prog = Math.min(nextMission.target, Math.floor(getMissionProgress(nextMission)));
+    banner.classList.remove('hidden');
+    txt.textContent = `🎯 ${nextMission.label} (${formatMoney(prog)}/${formatMoney(nextMission.target)})`;
+  } else {
+    banner.classList.add('hidden');
+  }
+}
+
+// ---------- UI Rendering ----------
+
+function renderHud() {
+  document.getElementById('hud-cash').textContent = formatMoney(state.cash);
+  document.getElementById('hud-rate').textContent = `+${formatMoney(economy.getAutomatedIncomePerSec(state))}/s`;
+  document.getElementById('hud-gems').textContent = state.gems;
+
+  const loc = economy.getLocation(state);
+  document.getElementById('hud-loc-icon').textContent = loc.icon;
+  document.getElementById('hud-loc-name').textContent = loc.name;
+  document.getElementById('hud-level').textContent = `Lv ${state.level}`;
+  const need = state.level * 120;
+  document.getElementById('hud-xp-fill').style.width = `${Math.min(100, (state.xp / need) * 100)}%`;
+
+  const pLeft = (state.boosts.profitEnd - Date.now()) / 1000;
+  const rLeft = (state.boosts.rushEnd - Date.now()) / 1000;
+  document.getElementById('timer-profit').textContent = pLeft > 0 ? formatDuration(pLeft) : 'AD';
+  document.getElementById('timer-rush').textContent = rLeft > 0 ? formatDuration(rLeft) : 'AD';
+
+  const canStaff = STAFF_DEFS.some((d) => (state.staff[d.id] || 0) < d.maxLevel && state.cash >= economy.getStaffCost(d, state.staff[d.id] || 0));
+  const canUpg = UPGRADE_DEFS.some((d) => (state.upgrades[d.id] || 0) < d.maxLevel && state.cash >= economy.getUpgradeCost(d, state.upgrades[d.id] || 0));
+  document.getElementById('dot-staff').classList.toggle('hidden', !canStaff);
+  document.getElementById('dot-upgrades').classList.toggle('hidden', !canUpg);
+
+  renderObjectiveBanner();
+}
+
+function renderSheetContent() {
+  const wrap = document.getElementById('sheet-content');
+  const bulkEl = document.getElementById('bulk-toggle');
+  if (!activeTab) return;
+
+  bulkEl.classList.toggle('hidden', activeTab !== 'stations');
+  document.getElementById('sheet-title').textContent = activeTab.charAt(0).toUpperCase() + activeTab.slice(1);
+  wrap.innerHTML = '';
+
+  if (activeTab === 'stations') {
+    STATIONS.forEach((st) => {
+      const lvl = state.stations[st.id] || 0;
+      const bulk = economy.getBulkUpgrade(st, lvl, bulkMode, state.cash);
+      const canBuy = state.cash >= bulk.cost;
+      const card = document.createElement('div');
+      card.className = 'row-card';
+      card.innerHTML = `
+        <div class="row-left">
+          <div class="row-icon">${st.emoji}</div>
+          <div class="row-info">
+            <h4>${st.name} ${lvl > 0 ? `Lv ${lvl}` : '(Locked)'}</h4>
+            <p>${lvl > 0 ? `$${formatMoney(economy.getStationPrice(st, state))} · ${economy.getStationPrepTime(st, state).toFixed(1)}s` : `Base $${st.basePrice} · ${st.basePrepTime}s`}</p>
+          </div>
+        </div>
+        <button class="btn ${bulk.isUnlock ? 'btn-amber' : 'btn-sage'}" ${canBuy ? '' : 'disabled'}>
+          ${bulk.isUnlock ? `Unlock $${formatMoney(bulk.cost)}` : `+${bulk.count} · $${formatMoney(bulk.cost)}`}
+        </button>
+      `;
+      card.querySelector('button').onclick = () => {
+        if (state.cash < bulk.cost) return;
+        state.cash -= bulk.cost;
+        state.stations[st.id] = lvl + bulk.count;
+        if (bulk.isUnlock) {
+          audio.playUnlock();
+          sceneMgr.cameraCtrl.focusOn(st.pos, 1.25);
+          const p = sceneMgr.stationMeshes.get(st.id).position.clone();
+          p.y += 1.6;
+          sceneMgr.spawnConfetti(p, 24);
+          showToast(`${st.emoji} ${st.name} Unlocked!`);
+          if (st.id === 'iced_latte') advanceTutorialIfNeeded('latte');
+        } else {
+          audio.playUpgrade();
+          sceneMgr.pulseStation(st.id, true);
+          advanceTutorialIfNeeded('upgrade');
+        }
+        stationMgr.syncWithState(state);
+        saveMgr.save(state);
+        renderAll();
+      };
+      wrap.appendChild(card);
+    });
+  } else if (activeTab === 'staff') {
+    STAFF_DEFS.forEach((def) => {
+      const lvl = state.staff[def.id] || 0;
+      const isMax = lvl >= def.maxLevel;
+      const cost = economy.getStaffCost(def, lvl);
+      const card = document.createElement('div');
+      card.className = 'row-card';
+      card.innerHTML = `
+        <div class="row-left">
+          <div class="row-icon">${def.emoji}</div>
+          <div class="row-info">
+            <h4>${def.name} (${lvl}/${def.maxLevel})</h4>
+            <p>${def.role}</p>
+          </div>
+        </div>
+        <button class="btn btn-sage" ${!isMax && state.cash >= cost ? '' : 'disabled'}>
+          ${isMax ? 'MAX' : `$${formatMoney(cost)}`}
+        </button>
+      `;
+      card.querySelector('button').onclick = () => {
+        if (isMax || state.cash < cost) return;
+        state.cash -= cost;
+        state.staff[def.id] = lvl + 1;
+        audio.playUnlock();
+        staffMgr.syncWithState(state);
+        if (def.id === 'barista') {
+          showToast('🤖 Automated brewing active!');
+          advanceTutorialIfNeeded('barista');
+        }
+        saveMgr.save(state);
+        renderAll();
+      };
+      wrap.appendChild(card);
+    });
+  } else if (activeTab === 'upgrades') {
+    UPGRADE_DEFS.forEach((def) => {
+      const lvl = state.upgrades[def.id] || 0;
+      const isMax = lvl >= def.maxLevel;
+      const cost = economy.getUpgradeCost(def, lvl);
+      const card = document.createElement('div');
+      card.className = 'row-card';
+      card.innerHTML = `
+        <div class="row-left">
+          <div class="row-icon">${def.emoji}</div>
+          <div class="row-info">
+            <h4>${def.name} (${lvl}/${def.maxLevel})</h4>
+            <p>${def.desc}</p>
+          </div>
+        </div>
+        <button class="btn btn-sage" ${!isMax && state.cash >= cost ? '' : 'disabled'}>
+          ${isMax ? 'MAX' : `$${formatMoney(cost)}`}
+        </button>
+      `;
+      card.querySelector('button').onclick = () => {
+        if (isMax || state.cash < cost) return;
+        state.cash -= cost;
+        state.upgrades[def.id] = lvl + 1;
+        audio.playUpgrade();
+        stationMgr.syncWithState(state);
+        saveMgr.save(state);
+        renderAll();
+      };
+      wrap.appendChild(card);
+    });
+  } else if (activeTab === 'cities') {
+    LOCATIONS.forEach((loc, idx) => {
+      const isCurrent = idx === state.locationIndex;
+      const isNext = idx === state.locationIndex + 1;
+      const done = idx < state.locationIndex;
+      const card = document.createElement('div');
+      card.className = 'row-card';
+      card.innerHTML = `
+        <div class="row-left">
+          <div class="row-icon">${loc.icon}</div>
+          <div class="row-info">
+            <h4>${loc.name} · ${loc.multiplier}×</h4>
+            <p>${loc.desc}</p>
+          </div>
+        </div>
+        ${
+          isCurrent
+            ? '<span class="lvl-tag">ACTIVE</span>'
+            : done
+            ? '<span class="lvl-tag" style="background:#5f8d65">PASSIVE</span>'
+            : `<button class="btn btn-amber" ${isNext && state.cash >= loc.unlockCost ? '' : 'disabled'}>${
+                isNext ? `$${formatMoney(loc.unlockCost)}` : 'Locked'
+              }</button>`
+        }
+      `;
+      const b = card.querySelector('button');
+      if (b && isNext) {
+        b.onclick = () => {
+          if (state.cash < loc.unlockCost) return;
+          const prevLoc = economy.getLocation(state);
+          const prevPassive = Math.floor(economy.getAutomatedIncomePerSec(state) * 0.25);
+          state.locationProgress[prevLoc.id] = { passiveRate: prevPassive };
+          state.locationIndex = idx;
+          state.cash = 50;
+          state.stations = { espresso: 1, iced_latte: 0, croissant: 0, matcha: 0, frappe: 0, desserts: 0 };
+          state.staff = { barista: 0, waiter: 0, cashier: 0, manager: 0 };
+          sceneMgr.applyLocation(loc);
+          stationMgr.syncWithState(state);
+          staffMgr.syncWithState(state);
+          audio.playUnlock();
+          showToast(`${loc.icon} Moved to ${loc.name}!`);
+          saveMgr.save(state);
+          renderAll();
+        };
+      }
+      wrap.appendChild(card);
+    });
+  } else if (activeTab === 'shop') {
+    const items = [
+      { icon: '🎬', title: 'Free Gems', desc: 'Watch mock ad for +15 ◆', btn: 'Watch Ad', cls: 'btn-amber', fn: () => {
+        adService.showRewarded('Free +15 Gems', {
+          onReward: () => { state.gems += 15; audio.playBoost(); showToast('+15 ◆ earned!'); saveMgr.save(state); renderAll(); },
+        });
+      }},
+      { icon: '🚀', title: 'Golden Hour', desc: '30m 2× Profit (20 ◆)', btn: '20 ◆', cls: 'btn-gem', fn: () => {
+        if (state.gems < 20) return showToast('Not enough Gems');
+        state.gems -= 20;
+        state.boosts.profitEnd = Math.max(Date.now(), state.boosts.profitEnd) + 30 * 60 * 1000;
+        audio.playBoost(); showToast('2× Profit extended!'); saveMgr.save(state); renderAll();
+      }},
+      { icon: '🚫', title: 'Remove Forced Ads', desc: 'DEV mock purchase ($2.99)', btn: state.noAds ? 'Owned' : '$2.99', cls: 'btn-sage', disabled: state.noAds, fn: () => {
+        purchases.purchase('remove_ads', () => { state.noAds = true; audio.playUnlock(); showToast('Mock purchase complete'); saveMgr.save(state); renderAll(); });
+      }},
+    ];
+    items.forEach((it) => {
+      const card = document.createElement('div');
+      card.className = 'row-card';
+      card.innerHTML = `<div class="row-left"><div class="row-icon">${it.icon}</div><div class="row-info"><h4>${it.title}</h4><p>${it.desc}</p></div></div><button class="btn ${it.cls}" ${it.disabled ? 'disabled' : ''}>${it.btn}</button>`;
+      card.querySelector('button').onclick = it.fn;
+      wrap.appendChild(card);
+    });
+  }
+}
+
+function renderAll() {
+  renderHud();
+  if (activeTab) renderSheetContent();
+}
+
+// ---------- Screen-Space Overlays ----------
+
+function syncOverlays() {
+  // Customer order bubbles
+  const seenCust = new Set();
+  for (const ov of customerMgr.getOrderBubbles()) {
+    seenCust.add(ov.id);
+    let el = orderEls.get(ov.id);
+    if (!el) {
+      el = document.createElement('button');
+      el.className = 'order-bubble';
+      el.onclick = () => handleStationTap(ov.stationId);
+      overlayLayer.appendChild(el);
+      orderEls.set(ov.id, el);
+    }
+    el.classList.toggle('waiting', ov.waiting);
+    el.style.left = `${ov.x}px`;
+    el.style.top = `${ov.y}px`;
+    el.textContent = ov.emoji;
+  }
+  for (const [id, el] of orderEls.entries()) {
+    if (!seenCust.has(id)) {
+      el.remove();
+      orderEls.delete(id);
+    }
+  }
+
+  // Station preparation progress bars
+  const seenSt = new Set();
+  for (const ov of stationMgr.getActiveOverlays(state)) {
+    seenSt.add(ov.id);
+    let el = stationBarEls.get(ov.id);
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'station-bar';
+      el.onclick = () => handleStationTap(ov.id);
+      overlayLayer.appendChild(el);
+      stationBarEls.set(ov.id, el);
+    }
+    el.style.left = `${ov.x}px`;
+    el.style.top = `${ov.y}px`;
+    if (ov.state === 'ready') {
+      el.classList.add('ready');
+      el.innerHTML = `${ov.emoji} SERVE`;
+    } else {
+      el.classList.remove('ready');
+      el.innerHTML = `<div class="station-bar-track"><div class="station-bar-fill" style="width:${Math.floor(ov.progress * 100)}%"></div></div>`;
+    }
+  }
+  for (const [id, el] of stationBarEls.entries()) {
+    if (!seenSt.has(id)) {
+      el.remove();
+      stationBarEls.delete(id);
+    }
+  }
+}
+
+// ---------- Wire Controls ----------
+
+document.querySelectorAll('.nav-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    audio.playClick();
+    const tab = btn.dataset.tab;
+    const sheet = document.getElementById('bottom-sheet');
+    if (activeTab === tab) {
+      activeTab = null;
+      sheet.classList.add('hidden');
+      btn.classList.remove('active');
+      return;
+    }
+    activeTab = tab;
+    document.querySelectorAll('.nav-btn').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    sheet.classList.remove('hidden');
+    renderSheetContent();
+  });
+});
+
+document.getElementById('sheet-close').addEventListener('click', () => {
+  activeTab = null;
+  document.getElementById('bottom-sheet').classList.add('hidden');
+  document.querySelectorAll('.nav-btn').forEach((b) => b.classList.remove('active'));
+});
+
+document.querySelectorAll('.bulk-btn').forEach((b) => {
+  b.addEventListener('click', () => {
+    bulkMode = b.dataset.bulk;
+    document.querySelectorAll('.bulk-btn').forEach((x) => x.classList.remove('active'));
+    b.classList.add('active');
+    renderSheetContent();
+  });
+});
+
+document.getElementById('btn-cam-reset').addEventListener('click', () => {
+  audio.playClick();
+  sceneMgr.cameraCtrl.reset();
+});
+
+document.getElementById('btn-boost-fab').addEventListener('click', () => {
+  audio.playClick();
+  document.getElementById('boost-popover').classList.toggle('hidden');
+});
+
+document.getElementById('btn-boost-profit').addEventListener('click', () => {
+  document.getElementById('boost-popover').classList.add('hidden');
+  adService.showRewarded('2× Profit Boost (+20 min)', {
+    onReward: () => {
+      const cap = Date.now() + 60 * 60 * 1000;
+      state.boosts.profitEnd = Math.min(cap, Math.max(Date.now(), state.boosts.profitEnd) + 20 * 60 * 1000);
+      audio.playBoost();
+      showToast('2× Profit Active!');
+      saveMgr.save(state);
+      renderHud();
+    },
+  });
+});
+
+document.getElementById('btn-boost-rush').addEventListener('click', () => {
+  document.getElementById('boost-popover').classList.add('hidden');
+  adService.showRewarded('Rush Hour (60s 2× Speed)', {
+    onReward: () => {
+      state.boosts.rushEnd = Date.now() + 60 * 1000;
+      audio.playBoost();
+      showToast('⚡ Rush Hour Active!');
+      saveMgr.save(state);
+      renderHud();
+    },
+  });
+});
+
+// Daily Reward
+function openDailyModal() {
+  const dayIdx = ((state.daily.streak - 1) % DAILY_REWARDS.length);
+  const r = DAILY_REWARDS[dayIdx];
+  document.getElementById('daily-desc').textContent = `Day ${r.day} Streak Bonus`;
+  document.getElementById('daily-reward-text').textContent = `+$${formatMoney(r.cash)} · +${r.gems} ◆`;
+  document.getElementById('modal-daily').classList.remove('hidden');
+}
+document.getElementById('btn-daily-open').addEventListener('click', () => {
+  document.getElementById('boost-popover').classList.add('hidden');
+  openDailyModal();
+});
+document.getElementById('btn-daily-close').addEventListener('click', () => {
+  document.getElementById('modal-daily').classList.add('hidden');
+});
+document.getElementById('btn-daily-claim').addEventListener('click', () => {
+  const today = new Date().toISOString().slice(0, 10);
+  if (state.daily.lastClaimDay === today) {
+    showToast('Already claimed today!');
+    document.getElementById('modal-daily').classList.add('hidden');
+    return;
+  }
+  const r = DAILY_REWARDS[(state.daily.streak - 1) % DAILY_REWARDS.length];
+  state.cash += r.cash;
+  state.gems += r.gems;
+  state.daily.lastClaimDay = today;
+  state.daily.streak = Math.min(7, state.daily.streak + 1);
+  audio.playUnlock();
+  showToast(`Claimed Day ${r.day} reward!`);
+  document.getElementById('modal-daily').classList.add('hidden');
+  saveMgr.save(state);
+  renderAll();
+});
+
+// Offline Earnings
+function checkOffline() {
+  const res = economy.calculateOfflineEarnings(state);
+  if (!res.eligible) return;
+  pendingOffline = res.amount;
+  document.getElementById('offline-time').textContent = formatDuration(res.elapsedSec);
+  document.getElementById('offline-amount').textContent = `+$${formatMoney(pendingOffline)}`;
+  document.getElementById('modal-offline').classList.remove('hidden');
+}
+document.getElementById('btn-offline-1x').addEventListener('click', () => {
+  state.cash += pendingOffline;
+  pendingOffline = 0;
+  document.getElementById('modal-offline').classList.add('hidden');
+  audio.playCash();
+  saveMgr.save(state);
+  renderAll();
+});
+document.getElementById('btn-offline-2x').addEventListener('click', () => {
+  adService.showRewarded('Double Offline Earnings', {
+    onReward: () => {
+      state.cash += pendingOffline * 2;
+      pendingOffline = 0;
+      document.getElementById('modal-offline').classList.add('hidden');
+      audio.playUnlock();
+      showToast('Claimed 2× Offline Earnings!');
+      saveMgr.save(state);
+      renderAll();
+    },
+  });
+});
+
+// Settings
+document.getElementById('btn-settings').addEventListener('click', () => {
+  document.getElementById('modal-settings').classList.remove('hidden');
+});
+document.getElementById('btn-settings-close').addEventListener('click', () => {
+  document.getElementById('modal-settings').classList.add('hidden');
+});
+['sfx', 'music', 'haptics'].forEach((k) => {
+  const el = document.getElementById(`opt-${k}`);
+  el.textContent = state.settings[k] ? 'ON' : 'OFF';
+  el.classList.toggle('on', state.settings[k]);
+  el.onclick = () => {
+    state.settings[k] = !state.settings[k];
+    el.textContent = state.settings[k] ? 'ON' : 'OFF';
+    el.classList.toggle('on', state.settings[k]);
+    audio.configure(state.settings);
+    saveMgr.save(state);
+  };
+});
+document.querySelectorAll('.seg-btn').forEach((b) => {
+  b.classList.toggle('active', b.dataset.gfx === state.settings.graphics);
+  b.onclick = () => {
+    state.settings.graphics = b.dataset.gfx;
+    document.querySelectorAll('.seg-btn').forEach((x) => x.classList.toggle('active', x === b));
+    sceneMgr.setQuality(state.settings.graphics);
+    saveMgr.save(state);
+  };
+});
+document.getElementById('btn-reset-save').addEventListener('click', () => {
+  state = saveMgr.reset();
+  sceneMgr.applyLocation(economy.getLocation(state));
+  stationMgr.syncWithState(state);
+  staffMgr.syncWithState(state);
+  document.getElementById('modal-settings').classList.add('hidden');
+  showToast('Progress reset');
+  renderAll();
+});
+
+window.addEventListener('beforeunload', () => saveMgr.save(state));
+
+// ---------- Main Loop ----------
+let lastTs = performance.now();
+let lastUi = 0;
+let lastSave = 0;
+
+function loop(now) {
+  requestAnimationFrame(loop);
+  if (document.hidden) {
+    lastTs = now;
+    return;
+  }
+  const dt = Math.min(0.1, (now - lastTs) / 1000);
+  lastTs = now;
+
+  const autoBrew = (state.staff.barista || 0) > 0;
+  const speedMult = economy.getGlobalSpeedMult(state);
+  const empirePassive = empireMgr.getPassiveEmpireRate(state);
+  if (empirePassive > 0) state.cash += empirePassive * dt;
+
+  Object.values(state.locationProgress || {}).forEach((lp) => {
+    if (lp && lp.passiveRate > 0) state.cash += lp.passiveRate * dt;
+  });
+
+  stationMgr.update(dt, state, autoBrew, (st, customerId) => {
+    audio.playBell();
+    if (autoBrew) deliverStationOrder(st.id);
+  });
+
+  customerMgr.update(dt, state, economy.getMaxQueue(state), speedMult, stationMgr);
+  staffMgr.update(dt, state, speedMult);
+  sceneMgr.update(dt);
+  syncOverlays();
+
+  if (!vipActive) {
+    vipTimer -= dt;
+    if (vipTimer <= 0) {
+      vipActive = true;
+      sceneMgr.setVipVisible(true);
+      showToast('💼 VIP Investor spotted! Tap them!');
+    }
+  }
+
+  if (now - lastUi > 250) {
+    lastUi = now;
+    renderAll();
+  }
+  if (now - lastSave > 5000) {
+    lastSave = now;
+    saveMgr.save(state);
+  }
+}
+
+// ---------- BrewRush V6: Empire View Controller ----------
+
+function renderEmpireView() {
+  const wrap = document.getElementById('empire-content');
+  if (!wrap) return;
+  wrap.innerHTML = '';
+
+  if (activeEmpireTab === 'properties') {
+    PROPERTIES.forEach((p) => {
+      const owned = empireMgr.ensure(state).ownedProperties.includes(p.id);
+      const card = document.createElement('div');
+      card.className = 'row-card';
+      card.innerHTML = `
+        <div class="row-left">
+          <div class="row-icon">${p.icon}</div>
+          <div class="row-info">
+            <h4>${p.name} (${p.floorSpace})</h4>
+            <p>${p.type} · +$${formatMoney(p.passiveIncome)}/s passive · ${p.trafficBonus}× traffic</p>
+          </div>
+        </div>
+        ${
+          owned
+            ? '<span class="lvl-tag" style="background:#78a875">OWNED</span>'
+            : `<button class="btn btn-sage" ${state.cash >= p.purchasePrice ? '' : 'disabled'}>$${formatMoney(p.purchasePrice)}</button>`
+        }
+      `;
+      const btn = card.querySelector('button');
+      if (btn) {
+        btn.onclick = () => {
+          if (empireMgr.buyProperty(state, p.id)) {
+            audio.playUnlock();
+            analytics.track('property_bought', { id: p.id });
+            showToast(`${p.icon} Purchased ${p.name}!`);
+            saveMgr.save(state);
+            renderEmpireView();
+            renderHud();
+          }
+        };
+      }
+      wrap.appendChild(card);
+    });
+  } else if (activeEmpireTab === 'investors') {
+    const own = empireMgr.getPlayerOwnership(state);
+    const val = empireMgr.getCompanyValuation(state, economy.getAutomatedIncomePerSec(state) + empireMgr.getPassiveEmpireRate(state));
+    const header = document.createElement('div');
+    header.className = 'kpi-grid';
+    header.innerHTML = `
+      <div class="kpi-card"><small>Company Valuation</small><strong>$${formatMoney(val)}</strong></div>
+      <div class="kpi-card"><small>Your Ownership</small><strong>${own}%</strong></div>
+    `;
+    wrap.appendChild(header);
+
+    AI_INVESTORS.forEach((inv) => {
+      const sold = !!empireMgr.ensure(state).equitySold[inv.id];
+      const buybackCost = Math.floor(inv.investment * inv.buybackMult);
+      const card = document.createElement('div');
+      card.className = 'row-card';
+      card.innerHTML = `
+        <div class="row-left">
+          <div class="row-icon">${inv.icon}</div>
+          <div class="row-info">
+            <h4>${inv.name} (${inv.equityPct}% equity)</h4>
+            <p>${inv.desc} · $${formatMoney(inv.investment)} virtual capital</p>
+          </div>
+        </div>
+        ${
+          sold
+            ? `<button class="btn btn-amber" ${state.cash >= buybackCost ? '' : 'disabled'}>Buyback $${formatMoney(buybackCost)}</button>`
+            : `<button class="btn btn-sage">Accept +$${formatMoney(inv.investment)}</button>`
+        }
+      `;
+      const btn = card.querySelector('button');
+      if (btn) {
+        btn.onclick = () => {
+          if (sold) {
+            if (empireMgr.buybackEquity(state, inv.id)) {
+              audio.playUnlock();
+              showToast(`Bought back ${inv.equityPct}% from ${inv.name}!`);
+            }
+          } else {
+            if (empireMgr.acceptInvestment(state, inv.id)) {
+              audio.playBoost();
+              analytics.track('investment_accepted', { id: inv.id });
+              showToast(`Received +$${formatMoney(inv.investment)} from ${inv.name}!`);
+            } else {
+              showToast('Equity limit reached');
+            }
+          }
+          saveMgr.save(state);
+          renderEmpireView();
+          renderHud();
+        };
+      }
+      wrap.appendChild(card);
+    });
+  } else if (activeEmpireTab === 'factories') {
+    FACTORIES.forEach((f) => {
+      const lvl = empireMgr.ensure(state).facilities[f.id] || 0;
+      const cost = empireMgr.getFacilityCost(state, f);
+      const net = Math.max(0, (f.outputPerSec - f.opCostPerSec) * Math.max(1, lvl));
+      const card = document.createElement('div');
+      card.className = 'row-card';
+      card.innerHTML = `
+        <div class="row-left">
+          <div class="row-icon">${f.icon}</div>
+          <div class="row-info">
+            <h4>${f.name} ${lvl > 0 ? `Lv ${lvl}` : '(Locked)'}</h4>
+            <p>${f.desc} · Net +$${formatMoney(net)}/s</p>
+          </div>
+        </div>
+        <button class="btn ${lvl > 0 ? 'btn-sage' : 'btn-amber'}" ${state.cash >= cost ? '' : 'disabled'}>
+          ${lvl > 0 ? `Upgrade $${formatMoney(cost)}` : `Build $${formatMoney(cost)}`}
+        </button>
+      `;
+      card.querySelector('button').onclick = () => {
+        if (empireMgr.upgradeFacility(state, f.id)) {
+          audio.playUnlock();
+          analytics.track('factory_upgraded', { id: f.id, lvl: lvl + 1 });
+          showToast(`${f.icon} ${f.name} Lv ${lvl + 1}!`);
+          saveMgr.save(state);
+          renderEmpireView();
+          renderHud();
+        }
+      };
+      wrap.appendChild(card);
+    });
+  } else if (activeEmpireTab === 'intel') {
+    const bi = empireMgr.getBusinessIntelligence(state, economy.getAutomatedIncomePerSec(state));
+    const grid = document.createElement('div');
+    grid.className = 'kpi-grid';
+    grid.innerHTML = `
+      <div class="kpi-card"><small>Total Valuation</small><strong>$${formatMoney(bi.valuation)}</strong></div>
+      <div class="kpi-card"><small>Ownership</small><strong>${bi.playerOwn}%</strong></div>
+      <div class="kpi-card"><small>Empire Passive</small><strong>+$${formatMoney(bi.empireRate)}/s</strong></div>
+      <div class="kpi-card"><small>Total Auto Rate</small><strong>+$${formatMoney(bi.totalRate)}/s</strong></div>
+      <div class="kpi-card"><small>Properties Owned</small><strong>${bi.propertyCount}/${PROPERTIES.length}</strong></div>
+      <div class="kpi-card"><small>Active Factories</small><strong>${bi.facilityCount}/${FACTORIES.length}</strong></div>
+    `;
+    wrap.appendChild(grid);
+    bi.tips.forEach((tip) => {
+      const t = document.createElement('div');
+      t.className = 'intel-tip';
+      t.textContent = `💡 ${tip}`;
+      wrap.appendChild(t);
+    });
+  }
+}
+
+document.getElementById('btn-empire').addEventListener('click', () => {
+  audio.playClick();
+  document.getElementById('modal-empire').classList.remove('hidden');
+  renderEmpireView();
+});
+document.getElementById('btn-empire-close').addEventListener('click', () => {
+  document.getElementById('modal-empire').classList.add('hidden');
+});
+document.querySelectorAll('.emp-tab').forEach((t) => {
+  t.addEventListener('click', () => {
+    activeEmpireTab = t.dataset.etab;
+    document.querySelectorAll('.emp-tab').forEach((x) => x.classList.toggle('active', x === t));
+    renderEmpireView();
+  });
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    saveMgr.save(state);
+    notifications.scheduleForBackground(state.settings);
+  } else {
+    notifications.cancelAll();
+  }
+});
+
+renderAll();
+checkOffline();
+requestAnimationFrame(loop);

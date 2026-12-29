@@ -1,0 +1,152 @@
+import * as THREE from 'three';
+
+// Orthographic three-quarter isometric camera with bounded pan, pinch/wheel zoom,
+// smooth focus transitions, reset support, and UI-safe gesture handling.
+export class CameraController {
+  constructor(domElement) {
+    this.domElement = domElement;
+    this.aspect = Math.max(0.4, domElement.clientWidth / Math.max(1, domElement.clientHeight));
+
+    this.baseFrustum = this.aspect < 0.8 ? 16.5 : 12.0;
+    this.zoom = 1.0;
+    this.minZoom = 0.72;
+    this.maxZoom = 1.65;
+
+    this.target = new THREE.Vector3(0, 0.5, 0.2);
+    this.desiredTarget = this.target.clone();
+    this.offset = new THREE.Vector3(11.5, 13.0, 12.5);
+    this.bounds = { minX: -4.2, maxX: 4.2, minZ: -3.2, maxZ: 3.4 };
+
+    this.camera = new THREE.OrthographicCamera(
+      (-this.baseFrustum * this.aspect) / 2,
+      (this.baseFrustum * this.aspect) / 2,
+      this.baseFrustum / 2,
+      -this.baseFrustum / 2,
+      0.5,
+      80
+    );
+
+    this.isDragging = false;
+    this.dragMoved = false;
+    this.lastPointer = { x: 0, y: 0 };
+    this.activePointers = new Map();
+    this.lastPinchDist = 0;
+
+    this._applyFrustum();
+    this._updateCameraPos();
+    this._bindEvents();
+  }
+
+  _applyFrustum() {
+    const h = this.baseFrustum / this.zoom;
+    const w = h * this.aspect;
+    this.camera.left = -w / 2;
+    this.camera.right = w / 2;
+    this.camera.top = h / 2;
+    this.camera.bottom = -h / 2;
+    this.camera.updateProjectionMatrix();
+  }
+
+  _updateCameraPos() {
+    this.camera.position.copy(this.target).add(this.offset);
+    this.camera.lookAt(this.target);
+  }
+
+  _clampTarget(v) {
+    v.x = Math.max(this.bounds.minX, Math.min(this.bounds.maxX, v.x));
+    v.z = Math.max(this.bounds.minZ, Math.min(this.bounds.maxZ, v.z));
+  }
+
+  resize(width, height) {
+    this.aspect = Math.max(0.4, width / Math.max(1, height));
+    this.baseFrustum = this.aspect < 0.8 ? 13.6 : 9.4;
+    this._applyFrustum();
+  }
+
+  focusOn(pos, zoomLevel = 1.25) {
+    this.desiredTarget.set(pos.x, 0.5, pos.z);
+    this._clampTarget(this.desiredTarget);
+    this.zoom = Math.max(this.minZoom, Math.min(this.maxZoom, zoomLevel));
+    this._applyFrustum();
+  }
+
+  reset() {
+    this.desiredTarget.set(0, 0.5, 0.2);
+    this.zoom = 1.0;
+    this._applyFrustum();
+  }
+
+  update(dt) {
+    this.target.lerp(this.desiredTarget, Math.min(1, dt * 8));
+    this._updateCameraPos();
+  }
+
+  _bindEvents() {
+    const el = this.domElement;
+
+    el.addEventListener('pointerdown', (e) => {
+      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.activePointers.size === 1) {
+        this.isDragging = true;
+        this.dragMoved = false;
+        this.lastPointer = { x: e.clientX, y: e.clientY };
+      } else if (this.activePointers.size === 2) {
+        const pts = [...this.activePointers.values()];
+        this.lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      }
+    });
+
+    el.addEventListener('pointermove', (e) => {
+      if (!this.activePointers.has(e.pointerId)) return;
+      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (this.activePointers.size === 2) {
+        const pts = [...this.activePointers.values()];
+        const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        if (this.lastPinchDist > 0) {
+          const ratio = dist / this.lastPinchDist;
+          this.zoom = Math.max(this.minZoom, Math.min(this.maxZoom, this.zoom * ratio));
+          this._applyFrustum();
+        }
+        this.lastPinchDist = dist;
+        this.dragMoved = true;
+        return;
+      }
+
+      if (!this.isDragging) return;
+      const dx = e.clientX - this.lastPointer.x;
+      const dy = e.clientY - this.lastPointer.y;
+      if (Math.hypot(dx, dy) > 4) this.dragMoved = true;
+      this.lastPointer = { x: e.clientX, y: e.clientY };
+
+      const panScale = 0.015 / this.zoom;
+      // Rotate screen drag into isometric ground axes
+      const rightX = 0.72;
+      const rightZ = -0.69;
+      const fwdX = 0.69;
+      const fwdZ = 0.72;
+      this.desiredTarget.x -= (dx * rightX + dy * fwdX) * panScale;
+      this.desiredTarget.z -= (dx * rightZ + dy * fwdZ) * panScale;
+      this._clampTarget(this.desiredTarget);
+    });
+
+    const endPtr = (e) => {
+      this.activePointers.delete(e.pointerId);
+      if (this.activePointers.size < 2) this.lastPinchDist = 0;
+      if (this.activePointers.size === 0) this.isDragging = false;
+    };
+    el.addEventListener('pointerup', endPtr);
+    el.addEventListener('pointercancel', endPtr);
+
+    el.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        const factor = e.deltaY > 0 ? 0.92 : 1.08;
+        this.zoom = Math.max(this.minZoom, Math.min(this.maxZoom, this.zoom * factor));
+        this._applyFrustum();
+      },
+      { passive: false }
+    );
+  }
+}

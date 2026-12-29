@@ -1,0 +1,975 @@
+import * as THREE from 'three';
+import { STATIONS, GRAPHICS_PRESETS } from './config.js';
+import { CameraController } from './CameraController.js';
+import { buildLocationEnvironment, buildDetailedStationVisual } from './LocationBuilders.js';
+
+function createTileTex(a, b, grid = 4) {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  const step = c.width / grid;
+  for (let y = 0; y < grid; y++) {
+    for (let x = 0; x < grid; x++) {
+      ctx.fillStyle = (x + y) % 2 === 0 ? a : b;
+      ctx.fillRect(x * step, y * step, step, step);
+      ctx.strokeStyle = 'rgba(60,40,25,0.08)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x * step, y * step, step, step);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(5, 4);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createAwningTex(hexA, hexB) {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  const colA = '#' + hexA.toString(16).padStart(6, '0');
+  const colB = '#' + hexB.toString(16).padStart(6, '0');
+  const w = c.width / 8;
+  for (let i = 0; i < 8; i++) {
+    ctx.fillStyle = i % 2 === 0 ? colA : colB;
+    ctx.fillRect(i * w, 0, w, c.height);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createSignTex() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 112;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#4a3022';
+  ctx.fillRect(0, 0, 512, 112);
+  ctx.strokeStyle = '#f5c16c';
+  ctx.lineWidth = 7;
+  ctx.strokeRect(8, 8, 496, 96);
+  ctx.fillStyle = '#fff8ec';
+  ctx.font = 'bold 54px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('BREWRUSH CAFE', 256, 58);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createMenuTex() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 192;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#2c3d35';
+  ctx.fillRect(0, 0, 512, 192);
+  ctx.strokeStyle = 'rgba(255,244,220,0.28)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(12, 12, 488, 168);
+  ctx.fillStyle = '#ffe5a3';
+  ctx.font = 'bold 34px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('FRESH MENU', 256, 48);
+  ctx.fillStyle = '#f7f1e6';
+  ctx.font = '600 22px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('• Espresso        $10', 38, 92);
+  ctx.fillText('• Iced Latte      $25', 38, 126);
+  ctx.fillText('• Croissant       $60', 38, 160);
+  ctx.fillText('• Matcha          $150', 278, 92);
+  ctx.fillText('• Frappé          $350', 278, 126);
+  ctx.fillText('• Desserts        $800', 278, 160);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export function makeTakeawayCup(color = 0xfff8f0, sleeveColor = 0xb07d56) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.085, 0.06, 0.2, 10),
+    new THREE.MeshStandardMaterial({ color, roughness: 0.35 })
+  );
+  g.add(body);
+  const sleeve = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.08, 0.07, 0.085, 10),
+    new THREE.MeshStandardMaterial({ color: sleeveColor, roughness: 0.85 })
+  );
+  g.add(sleeve);
+  const lid = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.095, 0.095, 0.032, 10),
+    new THREE.MeshStandardMaterial({ color: 0x3b2619, roughness: 0.45 })
+  );
+  lid.position.y = 0.11;
+  g.add(lid);
+  return g;
+}
+
+export function makeCartoonCharacter({
+  shirt = 0xd97248,
+  apron = null,
+  hat = false,
+  skin = 0xf2c6a0,
+  hair = 0x3b2416,
+  pants = 0x3f3732,
+}) {
+  const g = new THREE.Group();
+  const legMat = new THREE.MeshStandardMaterial({ color: pants, roughness: 0.85 });
+  const shoeMat = new THREE.MeshStandardMaterial({ color: 0x261e1a, roughness: 0.7 });
+
+  const legs = [];
+  [-0.12, 0.12].forEach((lx) => {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.065, 0.26, 8), legMat);
+    leg.position.set(lx, 0.19, 0);
+    leg.castShadow = true;
+    g.add(leg);
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 0.2), shoeMat);
+    shoe.position.set(lx, 0.045, 0.03);
+    shoe.castShadow = true;
+    g.add(shoe);
+    legs.push(leg);
+  });
+
+  const bodyMat = new THREE.MeshStandardMaterial({ color: shirt, roughness: 0.65 });
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.34, 6, 10), bodyMat);
+  body.position.y = 0.6;
+  body.castShadow = true;
+  g.add(body);
+
+  const armGeo = new THREE.CapsuleGeometry(0.068, 0.2, 4, 8);
+  const leftArm = new THREE.Mesh(armGeo, bodyMat);
+  leftArm.position.set(-0.3, 0.6, 0);
+  leftArm.rotation.z = 0.18;
+  g.add(leftArm);
+  const rightArm = new THREE.Mesh(armGeo, bodyMat);
+  rightArm.position.set(0.3, 0.6, 0);
+  rightArm.rotation.z = -0.18;
+  g.add(rightArm);
+
+  if (apron !== null) {
+    const aMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.4, 0.4, 0.09),
+      new THREE.MeshStandardMaterial({ color: apron, roughness: 0.85 })
+    );
+    aMesh.position.set(0, 0.52, 0.22);
+    g.add(aMesh);
+    const pocket = new THREE.Mesh(
+      new THREE.BoxGeometry(0.2, 0.1, 0.03),
+      new THREE.MeshStandardMaterial({ color: 0xfff5e6, roughness: 0.85 })
+    );
+    pocket.position.set(0, 0.44, 0.27);
+    g.add(pocket);
+  }
+
+  const head = new THREE.Mesh(
+    new THREE.SphereGeometry(0.24, 14, 12),
+    new THREE.MeshStandardMaterial({ color: skin, roughness: 0.55 })
+  );
+  head.position.y = 1.09;
+  head.castShadow = true;
+  g.add(head);
+
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1c1512 });
+  const cheekMat = new THREE.MeshBasicMaterial({ color: 0xf4a493, transparent: true, opacity: 0.55 });
+  [-0.085, 0.085].forEach((ex) => {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.028, 6, 6), eyeMat);
+    eye.position.set(ex, 1.11, 0.22);
+    g.add(eye);
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), cheekMat);
+    cheek.scale.set(1.2, 0.7, 0.4);
+    cheek.position.set(ex * 1.4, 1.06, 0.205);
+    g.add(cheek);
+  });
+
+  const hairMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(0.255, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.54),
+    new THREE.MeshStandardMaterial({ color: hair, roughness: 0.85 })
+  );
+  hairMesh.position.set(0, 1.12, -0.02);
+  g.add(hairMesh);
+
+  if (hat) {
+    const capColor = apron !== null ? apron : shirt;
+    const cap = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.25, 0.26, 0.1, 12),
+      new THREE.MeshStandardMaterial({ color: capColor, roughness: 0.75 })
+    );
+    cap.position.y = 1.28;
+    g.add(cap);
+    const brim = new THREE.Mesh(
+      new THREE.BoxGeometry(0.3, 0.03, 0.19),
+      new THREE.MeshStandardMaterial({ color: capColor, roughness: 0.75 })
+    );
+    brim.position.set(0, 1.24, 0.2);
+    g.add(brim);
+  }
+
+  const cup = makeTakeawayCup();
+  cup.position.set(0.32, 0.62, 0.24);
+  cup.visible = false;
+  g.add(cup);
+
+  g.userData = { cup, leftArm, rightArm, legs };
+  return g;
+}
+
+export class SceneManager {
+  constructor(container, onInteract) {
+    this.container = container;
+    this.onInteract = onInteract;
+    this.quality = 'medium';
+
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0xf1e6d6);
+    this.scene.fog = new THREE.Fog(0xf1e6d6, 22, 52);
+
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.06;
+    container.appendChild(this.renderer.domElement);
+
+    this.cameraCtrl = new CameraController(this.renderer.domElement);
+    this.stationMeshes = new Map();
+    this.stationHitTargets = [];
+    this.particles = [];
+    this.clock = 0;
+
+    this.raycaster = new THREE.Raycaster();
+    this.pointer = new THREE.Vector2();
+
+    this._setupLights();
+    this._buildEnvironment();
+    this._buildStations();
+    this._buildVipInvestor();
+    this.setQuality('medium');
+    this._bindEvents();
+    this.resize();
+  }
+
+  setQuality(level) {
+    this.quality = GRAPHICS_PRESETS[level] ? level : 'medium';
+    const preset = GRAPHICS_PRESETS[this.quality];
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.dpr));
+    this.renderer.shadowMap.enabled = preset.shadows;
+    this.sunLight.castShadow = preset.shadows;
+    this.maxParticles = preset.maxParticles;
+  }
+
+  resize() {
+    const w = this.container.clientWidth;
+    const h = Math.max(1, this.container.clientHeight);
+    this.renderer.setSize(w, h);
+    this.cameraCtrl.resize(w, h);
+  }
+
+  _setupLights() {
+    this.hemi = new THREE.HemisphereLight(0xfff9f0, 0x8f7558, 0.9);
+    this.scene.add(this.hemi);
+
+    this.sunLight = new THREE.DirectionalLight(0xfff2dc, 1.3);
+    this.sunLight.position.set(12, 18, 12);
+    this.sunLight.castShadow = true;
+    this.sunLight.shadow.mapSize.set(1024, 1024);
+    const d = 12;
+    this.sunLight.shadow.camera.left = -d;
+    this.sunLight.shadow.camera.right = d;
+    this.sunLight.shadow.camera.top = d;
+    this.sunLight.shadow.camera.bottom = -d;
+    this.sunLight.shadow.bias = -0.0005;
+    this.scene.add(this.sunLight);
+  }
+
+  _buildEnvironment() {
+    const tileTex = createTileTex('#f7ede0', '#ece0ce', 4);
+    const patioTex = createTileTex('#dfd2be', '#d4c4ae', 6);
+
+    // Base ground
+    this.groundMat = new THREE.MeshStandardMaterial({ color: 0xc9b89c, roughness: 0.92 });
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 48), this.groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.24;
+    ground.receiveShadow = true;
+    this.scene.add(ground);
+
+    // Raised miniature cafe island platform
+    const island = new THREE.Mesh(
+      new THREE.BoxGeometry(11.6, 0.28, 10.6),
+      new THREE.MeshStandardMaterial({ map: patioTex, roughness: 0.85 })
+    );
+    island.position.set(-0.2, -0.1, 0.6);
+    island.receiveShadow = true;
+    this.scene.add(island);
+
+    // Interior warm tiled floor
+    const floor = new THREE.Mesh(
+      new THREE.BoxGeometry(10.6, 0.08, 6.2),
+      new THREE.MeshStandardMaterial({ map: tileTex, roughness: 0.7 })
+    );
+    floor.position.set(-0.2, 0.06, -1.3);
+    floor.receiveShadow = true;
+    this.scene.add(floor);
+
+    // Sidewalk path along front
+    const sidewalk = new THREE.Mesh(
+      new THREE.BoxGeometry(18, 0.1, 2.3),
+      new THREE.MeshStandardMaterial({ color: 0xd9ccb8, roughness: 0.9 })
+    );
+    sidewalk.position.set(0, 0.0, 4.4);
+    sidewalk.receiveShadow = true;
+    this.scene.add(sidewalk);
+
+    // Back cafe wall (cream + coffee wainscoting)
+    const wall = new THREE.Mesh(
+      new THREE.BoxGeometry(10.6, 3.2, 0.36),
+      new THREE.MeshStandardMaterial({ color: 0xfbf3e8, roughness: 0.85 })
+    );
+    wall.position.set(-0.2, 1.66, -4.35);
+    wall.castShadow = true;
+    wall.receiveShadow = true;
+    this.scene.add(wall);
+
+    const wainscot = new THREE.Mesh(
+      new THREE.BoxGeometry(10.65, 1.05, 0.42),
+      new THREE.MeshStandardMaterial({ color: 0x8b5e3c, roughness: 0.78 })
+    );
+    wainscot.position.set(-0.2, 0.56, -4.33);
+    this.scene.add(wainscot);
+
+    // Striped awning
+    this.awningMat = new THREE.MeshStandardMaterial({
+      map: createAwningTex(0xd97248, 0xfff8ee),
+      roughness: 0.65,
+    });
+    const awning = new THREE.Mesh(new THREE.BoxGeometry(11.0, 0.14, 2.0), this.awningMat);
+    awning.position.set(-0.2, 3.05, -3.45);
+    awning.rotation.x = 0.25;
+    awning.castShadow = true;
+    this.scene.add(awning);
+
+    // Readable sign board
+    const sign = new THREE.Mesh(
+      new THREE.BoxGeometry(4.2, 0.88, 0.14),
+      new THREE.MeshStandardMaterial({ map: createSignTex(), roughness: 0.55 })
+    );
+    sign.position.set(-0.2, 3.72, -4.1);
+    sign.castShadow = true;
+    this.scene.add(sign);
+
+    // Menu chalkboard
+    const board = new THREE.Mesh(
+      new THREE.BoxGeometry(3.4, 1.25, 0.08),
+      new THREE.MeshStandardMaterial({ map: createMenuTex(), roughness: 0.88 })
+    );
+    board.position.set(-0.2, 2.05, -4.12);
+    this.scene.add(board);
+
+    // Main front service counter
+    const counter = new THREE.Mesh(
+      new THREE.BoxGeometry(8.8, 0.86, 0.92),
+      new THREE.MeshStandardMaterial({ color: 0x9c6a44, roughness: 0.7 })
+    );
+    counter.position.set(-0.2, 0.5, 0.6);
+    counter.castShadow = true;
+    counter.receiveShadow = true;
+    this.scene.add(counter);
+
+    const counterTop = new THREE.Mesh(
+      new THREE.BoxGeometry(9.0, 0.11, 1.1),
+      new THREE.MeshStandardMaterial({ color: 0xfff9f0, roughness: 0.35 })
+    );
+    counterTop.position.set(-0.2, 0.96, 0.6);
+    counterTop.castShadow = true;
+    this.scene.add(counterTop);
+
+    // Cash register on counter
+    const reg = new THREE.Mesh(
+      new THREE.BoxGeometry(0.55, 0.28, 0.45),
+      new THREE.MeshStandardMaterial({ color: 0x2f2926, roughness: 0.4, metalness: 0.4 })
+    );
+    reg.position.set(-1.6, 1.14, 0.58);
+    this.scene.add(reg);
+    const screen = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.32, 0.2),
+      new THREE.MeshBasicMaterial({ color: 0x7dffb3 })
+    );
+    screen.position.set(-1.6, 1.32, 0.72);
+    screen.rotation.x = -0.35;
+    this.scene.add(screen);
+
+    // Tip jar
+    const jar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.13, 0.13, 0.28, 10),
+      new THREE.MeshStandardMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.55 })
+    );
+    jar.position.set(-0.9, 1.15, 0.64);
+    this.scene.add(jar);
+    const coins = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.1, 0.1, 0.1, 10),
+      new THREE.MeshStandardMaterial({ color: 0xf7b731, metalness: 0.65, roughness: 0.25 })
+    );
+    coins.position.set(-0.9, 1.07, 0.64);
+    this.scene.add(coins);
+
+    // Coffee grinder with transparent bean hopper
+    const grinderBase = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.16, 0.19, 0.28, 10),
+      new THREE.MeshStandardMaterial({ color: 0x3b3532, metalness: 0.45, roughness: 0.35 })
+    );
+    grinderBase.position.set(-2.45, 1.15, 0.56);
+    this.scene.add(grinderBase);
+    const hopper = new THREE.Mesh(
+      new THREE.ConeGeometry(0.18, 0.28, 10),
+      new THREE.MeshStandardMaterial({ color: 0xf4e8d8, transparent: true, opacity: 0.5, roughness: 0.1 })
+    );
+    hopper.rotation.x = Math.PI;
+    hopper.position.set(-2.45, 1.42, 0.56);
+    this.scene.add(hopper);
+    const beans = new THREE.Mesh(
+      new THREE.SphereGeometry(0.11, 8, 8),
+      new THREE.MeshStandardMaterial({ color: 0x4e301e, roughness: 0.9 })
+    );
+    beans.position.set(-2.45, 1.36, 0.56);
+    this.scene.add(beans);
+
+    // Glass pastry display case with golden croissants
+    const pastryGlass = new THREE.Mesh(
+      new THREE.BoxGeometry(0.95, 0.42, 0.52),
+      new THREE.MeshStandardMaterial({ color: 0xe6f4f7, transparent: true, opacity: 0.42, roughness: 0.08 })
+    );
+    pastryGlass.position.set(1.25, 1.22, 0.58);
+    this.scene.add(pastryGlass);
+    [-0.26, 0, 0.26].forEach((ox) => {
+      const croissant = new THREE.Mesh(
+        new THREE.TorusGeometry(0.08, 0.036, 6, 10, Math.PI * 1.25),
+        new THREE.MeshStandardMaterial({ color: 0xe29b45, roughness: 0.72 })
+      );
+      croissant.position.set(1.25 + ox, 1.09, 0.58);
+      croissant.rotation.x = Math.PI / 2;
+      this.scene.add(croissant);
+    });
+
+    // Milk bottle duo & stacked cup dispenser
+    [2.15, 2.38].forEach((mx) => {
+      const bottle = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.06, 0.065, 0.24, 8),
+        new THREE.MeshStandardMaterial({ color: 0xfffaf2, roughness: 0.3 })
+      );
+      bottle.position.set(mx, 1.13, 0.62);
+      this.scene.add(bottle);
+      const cap = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.04, 0.04, 0.05, 8),
+        new THREE.MeshStandardMaterial({ color: 0x78a875, roughness: 0.5 })
+      );
+      cap.position.set(mx, 1.27, 0.62);
+      this.scene.add(cap);
+    });
+    const cupStack = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.095, 0.075, 0.38, 10),
+      new THREE.MeshStandardMaterial({ color: 0xfff4e5, roughness: 0.4 })
+    );
+    cupStack.position.set(2.8, 1.2, 0.58);
+    this.scene.add(cupStack);
+
+    // Asphalt road in front of the sidewalk + dashed lane line + pedestrian crosswalk
+    const road = new THREE.Mesh(
+      new THREE.BoxGeometry(36, 0.1, 4.2),
+      new THREE.MeshStandardMaterial({ color: 0x4b4e54, roughness: 0.92 })
+    );
+    road.position.set(0, -0.1, 7.65);
+    road.receiveShadow = true;
+    this.scene.add(road);
+
+    const dashMat = new THREE.MeshBasicMaterial({ color: 0xfff4dc });
+    for (let rx = -14; rx <= 14; rx += 2.6) {
+      const dash = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.14), dashMat);
+      dash.rotation.x = -Math.PI / 2;
+      dash.position.set(rx, -0.045, 7.65);
+      this.scene.add(dash);
+    }
+    for (let cz = 6.0; cz <= 9.2; cz += 0.65) {
+      const stripe = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.34), dashMat);
+      stripe.rotation.x = -Math.PI / 2;
+      stripe.position.set(3.4, -0.042, cz);
+      this.scene.add(stripe);
+    }
+
+    // Background pastel storefronts framing the miniature street block
+    const buildingDefs = [
+      { x: -8.6, w: 4.4, h: 5.2, color: 0xf4dfd0 },
+      { x: 8.6, w: 4.8, h: 5.8, color: 0xdce7dc },
+    ];
+    buildingDefs.forEach((b) => {
+      const bMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(b.w, b.h, 3.8),
+        new THREE.MeshStandardMaterial({ color: b.color, roughness: 0.88 })
+      );
+      bMesh.position.set(b.x, b.h / 2 - 0.15, -3.2);
+      bMesh.castShadow = true;
+      bMesh.receiveShadow = true;
+      this.scene.add(bMesh);
+
+      const roofTrim = new THREE.Mesh(
+        new THREE.BoxGeometry(b.w + 0.25, 0.28, 4.0),
+        new THREE.MeshStandardMaterial({ color: 0x503629, roughness: 0.8 })
+      );
+      roofTrim.position.set(b.x, b.h - 0.1, -3.2);
+      this.scene.add(roofTrim);
+
+      // Warm lit window
+      const win = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.4, 1.3),
+        new THREE.MeshBasicMaterial({ color: 0xffe9b5 })
+      );
+      win.position.set(b.x, 1.9, -1.28);
+      this.scene.add(win);
+    });
+
+    // Cute wooden street bench on sidewalk
+    const benchSeat = new THREE.Mesh(
+      new THREE.BoxGeometry(1.8, 0.12, 0.55),
+      new THREE.MeshStandardMaterial({ color: 0xa47148, roughness: 0.78 })
+    );
+    benchSeat.position.set(2.4, 0.42, 4.95);
+    benchSeat.castShadow = true;
+    this.scene.add(benchSeat);
+    const benchBack = new THREE.Mesh(
+      new THREE.BoxGeometry(1.8, 0.46, 0.1),
+      new THREE.MeshStandardMaterial({ color: 0x8b5e3c, roughness: 0.8 })
+    );
+    benchBack.position.set(2.4, 0.72, 4.7);
+    this.scene.add(benchBack);
+
+    // Trash bin
+    const bin = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.22, 0.18, 0.58, 10),
+      new THREE.MeshStandardMaterial({ color: 0x5f8d65, roughness: 0.7 })
+    );
+    bin.position.set(4.5, 0.32, 4.85);
+    bin.castShadow = true;
+    this.scene.add(bin);
+
+    // Passing background mini vehicle
+    this.streetCar = new THREE.Group();
+    const carBody = new THREE.Mesh(
+      new THREE.BoxGeometry(2.0, 0.72, 1.15),
+      new THREE.MeshStandardMaterial({ color: 0xe98456, roughness: 0.4, metalness: 0.15 })
+    );
+    carBody.position.y = 0.58;
+    carBody.castShadow = true;
+    this.streetCar.add(carBody);
+    const carCabin = new THREE.Mesh(
+      new THREE.BoxGeometry(1.05, 0.56, 1.02),
+      new THREE.MeshStandardMaterial({ color: 0xfff4e5, roughness: 0.35 })
+    );
+    carCabin.position.set(-0.15, 1.12, 0);
+    this.streetCar.add(carCabin);
+    const wGeo = new THREE.CylinderGeometry(0.23, 0.23, 0.2, 10);
+    const wMat = new THREE.MeshStandardMaterial({ color: 0x262626, roughness: 0.9 });
+    [[-0.6, 0.58], [0.6, 0.58], [-0.6, -0.58], [0.6, -0.58]].forEach(([wx, wz]) => {
+      const wheel = new THREE.Mesh(wGeo, wMat);
+      wheel.rotation.x = Math.PI / 2;
+      wheel.position.set(wx, 0.24, wz);
+      this.streetCar.add(wheel);
+    });
+    this.streetCar.position.set(-14, -0.05, 8.55);
+    this.scene.add(this.streetCar);
+
+    // Queue stanchion rope indicator
+    [-2.4, -0.2, 2.0].forEach((qx) => {
+      const post = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.05, 0.06, 0.52, 8),
+        new THREE.MeshStandardMaterial({ color: 0xd99b52, metalness: 0.5, roughness: 0.35 })
+      );
+      post.position.set(qx, 0.28, 2.85);
+      this.scene.add(post);
+    });
+
+    // Outdoor patio tables with sage umbrellas
+    this._addPatioTable(-4.0, 2.7, 0x5f8d65);
+    this._addPatioTable(3.9, 2.7, 0xd97248);
+
+    // Potted plants & trees
+    this._addPlant(-5.1, -3.2, 1.1);
+    this._addPlant(4.7, -3.2, 1.05);
+    this._addPlant(-5.2, 0.9, 0.85);
+    this._addPlant(4.9, 0.9, 0.85);
+
+    // Streetlamp
+    const pole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.055, 0.08, 3.4, 8),
+      new THREE.MeshStandardMaterial({ color: 0x2c2420, metalness: 0.55, roughness: 0.4 })
+    );
+    pole.position.set(-5.4, 1.65, 4.1);
+    pole.castShadow = true;
+    this.scene.add(pole);
+    const globe = new THREE.Mesh(
+      new THREE.SphereGeometry(0.22, 10, 10),
+      new THREE.MeshBasicMaterial({ color: 0xffe8a3 })
+    );
+    globe.position.set(-5.4, 3.42, 4.1);
+    this.scene.add(globe);
+
+    // Coffee bean sack props
+    const sackMat = new THREE.MeshStandardMaterial({ color: 0xbc966a, roughness: 0.95 });
+    const sack = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.26, 5, 8), sackMat);
+    sack.position.set(-4.6, 0.34, -0.5);
+    sack.rotation.z = 0.2;
+    this.scene.add(sack);
+  }
+
+  _addPatioTable(x, z, umbrellaColor) {
+    const leg = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.07, 0.09, 0.68, 8),
+      new THREE.MeshStandardMaterial({ color: 0x3b2619 })
+    );
+    leg.position.set(x, 0.34, z);
+    this.scene.add(leg);
+
+    const top = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.62, 0.62, 0.07, 14),
+      new THREE.MeshStandardMaterial({ color: 0xfff4e6, roughness: 0.45 })
+    );
+    top.position.set(x, 0.7, z);
+    top.castShadow = true;
+    top.receiveShadow = true;
+    this.scene.add(top);
+
+    const umbPole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.035, 0.035, 1.9, 6),
+      new THREE.MeshStandardMaterial({ color: 0x5c3a21 })
+    );
+    umbPole.position.set(x, 1.65, z);
+    this.scene.add(umbPole);
+
+    const canopy = new THREE.Mesh(
+      new THREE.ConeGeometry(1.15, 0.42, 8),
+      new THREE.MeshStandardMaterial({ color: umbrellaColor, roughness: 0.75 })
+    );
+    canopy.position.set(x, 2.55, z);
+    canopy.castShadow = true;
+    this.scene.add(canopy);
+  }
+
+  _addPlant(x, z, scale = 1) {
+    const pot = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.32 * scale, 0.22 * scale, 0.42 * scale, 10),
+      new THREE.MeshStandardMaterial({ color: 0xc97049, roughness: 0.8 })
+    );
+    pot.position.set(x, 0.21 * scale, z);
+    pot.castShadow = true;
+    this.scene.add(pot);
+
+    const bush = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(0.45 * scale, 1),
+      new THREE.MeshStandardMaterial({ color: 0x5f8d65, roughness: 0.82 })
+    );
+    bush.position.set(x, 0.75 * scale, z);
+    bush.castShadow = true;
+    this.scene.add(bush);
+  }
+
+  _buildStations() {
+    STATIONS.forEach((st) => {
+      const g = new THREE.Group();
+      g.position.set(st.pos.x, 0.08, st.pos.z);
+
+      // Base cabinet
+      const base = new THREE.Mesh(
+        new THREE.BoxGeometry(1.38, 0.82, 1.0),
+        new THREE.MeshStandardMaterial({ color: st.color, roughness: 0.62 })
+      );
+      base.position.y = 0.41;
+      base.castShadow = true;
+      base.receiveShadow = true;
+      g.add(base);
+
+      // Top slab
+      const top = new THREE.Mesh(
+        new THREE.BoxGeometry(1.5, 0.1, 1.12),
+        new THREE.MeshStandardMaterial({ color: 0xfff8f0, roughness: 0.35 })
+      );
+      top.position.y = 0.86;
+      top.castShadow = true;
+      g.add(top);
+
+      // Unique machine silhouette
+      const machine = new THREE.Mesh(
+        new THREE.BoxGeometry(0.68, 0.54, 0.52),
+        new THREE.MeshStandardMaterial({ color: 0x3b3532, metalness: 0.45, roughness: 0.32 })
+      );
+      machine.position.set(0, 1.18, -0.05);
+      machine.castShadow = true;
+      g.add(machine);
+
+      const trim = new THREE.Mesh(
+        new THREE.BoxGeometry(0.74, 0.09, 0.56),
+        new THREE.MeshStandardMaterial({ color: st.accent, metalness: 0.35, roughness: 0.35 })
+      );
+      trim.position.set(0, 1.46, -0.05);
+      g.add(trim);
+
+      // Gold milestone crown (visible from Lv 10+)
+      const crown = new THREE.Mesh(
+        new THREE.TorusGeometry(0.18, 0.04, 8, 16),
+        new THREE.MeshStandardMaterial({ color: 0xffd166, metalness: 0.75, roughness: 0.22 })
+      );
+      crown.position.set(0, 1.66, -0.05);
+      crown.rotation.x = Math.PI / 2;
+      crown.visible = false;
+      g.add(crown);
+
+      // Status LED
+      const led = new THREE.Mesh(
+        new THREE.SphereGeometry(0.075, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0x4ade80 })
+      );
+      led.position.set(0, 1.24, 0.23);
+      g.add(led);
+
+      // Recognizable machine details (portafilters, gauge, blender, oven glow, matcha bowl)
+      buildDetailedStationVisual(st, g);
+
+      // Completed product cup on counter
+      const readyCup = makeTakeawayCup(0xfff8f0, st.accent);
+      readyCup.position.set(0.45, 1.0, 0.28);
+      readyCup.visible = false;
+      g.add(readyCup);
+
+      // Locked placeholder pad
+      const lockPad = new THREE.Mesh(
+        new THREE.BoxGeometry(1.38, 0.14, 1.0),
+        new THREE.MeshStandardMaterial({ color: 0xbda892, roughness: 0.9 })
+      );
+      lockPad.position.y = 0.07;
+      lockPad.visible = false;
+      g.add(lockPad);
+
+      // Invisible hit box for easy mobile tapping
+      const hitBox = new THREE.Mesh(
+        new THREE.BoxGeometry(1.55, 1.75, 1.25),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      hitBox.position.y = 0.85;
+      hitBox.userData = { type: 'station', stationId: st.id };
+      g.add(hitBox);
+      this.stationHitTargets.push(hitBox);
+
+      g.userData = { stationId: st.id, base, top, machine, trim, crown, led, readyCup, lockPad, bounce: 0 };
+      this.scene.add(g);
+      this.stationMeshes.set(st.id, g);
+    });
+  }
+
+  _buildVipInvestor() {
+    this.vipGroup = makeCartoonCharacter({
+      shirt: 0x2d6a4f,
+      apron: null,
+      hat: true,
+      hair: 0x1e1815,
+      pants: 0x222024,
+    });
+    this.vipGroup.scale.setScalar(1.12);
+    this.vipGroup.position.set(-4.2, 0.05, 4.3);
+    this.vipGroup.visible = false;
+    this.vipGroup.traverse((child) => {
+      if (child.isMesh) {
+        child.userData = { type: 'vip' };
+      }
+    });
+    this.scene.add(this.vipGroup);
+  }
+
+  setVipVisible(active) {
+    this.vipGroup.visible = active;
+  }
+
+  applyLocation(loc) {
+    this.scene.background.setHex(loc.skyColor);
+    this.scene.fog.color.setHex(loc.skyColor);
+    this.groundMat.color.setHex(loc.groundColor);
+    this.awningMat.map = createAwningTex(loc.awningA, loc.awningB);
+    this.awningMat.needsUpdate = true;
+
+    if (this.locationGroup) {
+      this.scene.remove(this.locationGroup);
+    }
+    this.locationGroup = buildLocationEnvironment(loc.id);
+    this.scene.add(this.locationGroup);
+  }
+
+  syncStations(stationLevels, readyMap = {}) {
+    STATIONS.forEach((st) => {
+      const lvl = stationLevels[st.id] || 0;
+      const g = this.stationMeshes.get(st.id);
+      if (!g) return;
+      const unlocked = lvl > 0;
+      g.userData.base.visible = unlocked;
+      g.userData.top.visible = unlocked;
+      g.userData.machine.visible = unlocked;
+      g.userData.trim.visible = unlocked;
+      g.userData.led.visible = unlocked;
+      g.userData.lockPad.visible = !unlocked;
+      g.userData.crown.visible = unlocked && lvl >= 10;
+      g.userData.readyCup.visible = unlocked && !!readyMap[st.id];
+    });
+  }
+
+  pulseStation(stationId, withSteam = true) {
+    const g = this.stationMeshes.get(stationId);
+    if (!g) return;
+    g.userData.bounce = 1;
+    if (withSteam) {
+      const p = g.position.clone();
+      p.y += 1.55;
+      this.spawnSteam(p, 2);
+    }
+  }
+
+  setStationLed(stationId, colorHex) {
+    const g = this.stationMeshes.get(stationId);
+    if (g && g.userData.led) {
+      g.userData.led.material.color.setHex(colorHex);
+    }
+  }
+
+  projectToScreen(worldPos) {
+    const v = worldPos.clone().project(this.cameraCtrl.camera);
+    return {
+      x: (v.x * 0.5 + 0.5) * this.container.clientWidth,
+      y: (-v.y * 0.5 + 0.5) * this.container.clientHeight,
+      visible: v.z < 1 && v.z > -1,
+    };
+  }
+
+  spawnSteam(pos, count = 2) {
+    if (this.particles.length >= this.maxParticles) return;
+    for (let i = 0; i < count; i++) {
+      const m = new THREE.Mesh(
+        new THREE.SphereGeometry(0.11 + Math.random() * 0.06, 6, 6),
+        new THREE.MeshBasicMaterial({ color: 0xfffaf2, transparent: true, opacity: 0.6 })
+      );
+      m.position.copy(pos);
+      m.position.x += (Math.random() - 0.5) * 0.25;
+      this.scene.add(m);
+      this.particles.push({ mesh: m, vx: (Math.random() - 0.5) * 0.25, vy: 0.85, vz: 0, life: 0, maxLife: 0.9, grow: 0.6 });
+    }
+  }
+
+  spawnConfetti(pos, count = 18) {
+    const colors = [0xffd166, 0xd97248, 0x5f8d65, 0x89c2d9, 0xf7b731];
+    for (let i = 0; i < Math.min(count, this.maxParticles - this.particles.length); i++) {
+      const m = new THREE.Mesh(
+        new THREE.BoxGeometry(0.16, 0.1, 0.04),
+        new THREE.MeshBasicMaterial({ color: colors[i % colors.length], transparent: true, opacity: 1 })
+      );
+      m.position.copy(pos);
+      this.scene.add(m);
+      this.particles.push({
+        mesh: m,
+        vx: (Math.random() - 0.5) * 4,
+        vy: 2.5 + Math.random() * 2.5,
+        vz: (Math.random() - 0.5) * 3,
+        gravity: 7,
+        life: 0,
+        maxLife: 1.25,
+        spin: true,
+      });
+    }
+  }
+
+  _bindEvents() {
+    window.addEventListener('resize', () => this.resize());
+    this.renderer.domElement.addEventListener('pointerup', (e) => {
+      if (this.cameraCtrl.dragMoved) return;
+      const rect = this.renderer.domElement.getBoundingClientRect();
+      this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      this.raycaster.setFromCamera(this.pointer, this.cameraCtrl.camera);
+
+      if (this.vipGroup.visible) {
+        const vipHits = this.raycaster.intersectObject(this.vipGroup, true);
+        if (vipHits.length > 0 && this.onInteract) {
+          this.onInteract({ type: 'vip', x: e.clientX, y: e.clientY });
+          return;
+        }
+      }
+
+      const hits = this.raycaster.intersectObjects(this.stationHitTargets, false);
+      if (hits.length > 0 && this.onInteract) {
+        this.onInteract({
+          type: 'station',
+          stationId: hits[0].object.userData.stationId,
+          x: e.clientX,
+          y: e.clientY,
+        });
+      }
+    });
+  }
+
+  update(dt) {
+    this.clock += dt;
+    this.cameraCtrl.update(dt);
+
+    // Station bounce animation
+    this.stationMeshes.forEach((g) => {
+      if (g.userData.bounce > 0) {
+        g.userData.bounce = Math.max(0, g.userData.bounce - dt * 4.5);
+        const s = 1 + Math.sin(g.userData.bounce * Math.PI) * 0.1;
+        g.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s));
+      } else {
+        g.scale.set(1, 1, 1);
+      }
+    });
+
+    // Subtle VIP investor bob
+    if (this.vipGroup.visible) {
+      this.vipGroup.position.y = 0.05 + Math.abs(Math.sin(this.clock * 3.2)) * 0.08;
+    }
+
+    // Passing street vehicle loop
+    if (this.streetCar) {
+      this.streetCar.position.x += dt * 3.4;
+      this.streetCar.position.y = -0.05 + Math.sin(this.clock * 14) * 0.015;
+      if (this.streetCar.position.x > 16) {
+        this.streetCar.position.x = -16;
+      }
+    }
+
+    // Particles
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.life += dt;
+      if (p.life >= p.maxLife) {
+        this.scene.remove(p.mesh);
+        p.mesh.geometry.dispose();
+        p.mesh.material.dispose();
+        this.particles.splice(i, 1);
+        continue;
+      }
+      if (p.gravity) p.vy -= p.gravity * dt;
+      p.mesh.position.x += p.vx * dt;
+      p.mesh.position.y += p.vy * dt;
+      p.mesh.position.z += p.vz * dt;
+      if (p.grow) {
+        const sc = 1 + p.life * p.grow;
+        p.mesh.scale.set(sc, sc, sc);
+      }
+      if (p.spin) {
+        p.mesh.rotation.x += dt * 6;
+        p.mesh.rotation.y += dt * 5;
+      }
+      p.mesh.material.opacity = 1 - p.life / p.maxLife;
+    }
+
+    this.renderer.render(this.scene, this.cameraCtrl.camera);
+  }
+}

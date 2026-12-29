@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="description" content="BrewRush: Idle Cafe — A polished 3D mobile idle cafe tycoon built with Three.js." />
+  <meta name="theme-color" content="#f1e6d6" />
+  <title>BrewRush: Idle Cafe</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-wrap" aria-label="BrewRush 3D Cafe World"></div>
+  <div id="fx-layer" aria-hidden="true"></div>
+  <div id="overlay-layer"></div>
+
+  <!-- Top HUD -->
+  <header id="hud-top">
+    <div class="hud-group">
+      <div class="pill cash-pill">
+        <span class="coin-dot">$</span>
+        <div class="pill-col">
+          <span class="pill-main" id="hud-cash">25</span>
+          <span class="pill-sub" id="hud-rate">+0/s</span>
+        </div>
+      </div>
+
+      <div class="pill gem-pill" title="Brew Gems">
+        <span class="gem-dot">◆</span>
+        <span class="pill-main" id="hud-gems">15</span>
+      </div>
+    </div>
+
+    <div class="hud-group hud-center">
+      <div class="pill cafe-pill">
+        <span id="hud-loc-icon">☕</span>
+        <div class="pill-col">
+          <span class="pill-main" id="hud-loc-name">Street Cart</span>
+          <div class="mini-bar"><div class="mini-bar-fill" id="hud-xp-fill"></div></div>
+        </div>
+        <span class="lvl-tag" id="hud-level">Lv 1</span>
+      </div>
+    </div>
+
+    <div class="hud-group">
+      <button id="btn-empire" class="btn btn-amber" style="border-radius:999px;padding:7px 12px;" title="Open Empire View">🌐 Empire</button>
+      <button id="btn-cam-reset" class="circle-btn" title="Reset Camera" aria-label="Reset Camera">⌖</button>
+      <button id="btn-settings" class="circle-btn" title="Settings" aria-label="Settings">⚙️</button>
+    </div>
+  </header>
+
+  <!-- Contextual Objective Banner -->
+  <div id="objective-banner" class="objective-banner hidden">
+    <span id="objective-text">Tap Espresso to brew!</span>
+    <button id="objective-claim" class="claim-chip hidden">Claim</button>
+  </div>
+
+  <!-- Single Compact Optional Boost Button (no ad clutter) -->
+  <div id="boost-fab-wrap">
+    <button id="btn-boost-fab" class="boost-fab" title="Boosts">
+      <span>⚡</span>
+      <span id="boost-fab-text">Boost</span>
+    </button>
+    <div id="boost-popover" class="boost-popover hidden">
+      <button id="btn-boost-profit" class="pop-btn">2× Profit (20m) <span id="timer-profit">AD</span></button>
+      <button id="btn-boost-rush" class="pop-btn">Rush Speed (60s) <span id="timer-rush">AD</span></button>
+      <button id="btn-daily-open" class="pop-btn pop-sage">Daily Reward</button>
+    </div>
+  </div>
+
+  <!-- Bottom Sheet (collapsible) -->
+  <section id="bottom-sheet" class="bottom-sheet hidden" aria-label="Management Drawer">
+    <div class="sheet-header">
+      <h2 id="sheet-title">Stations</h2>
+      <div class="sheet-header-right">
+        <div id="bulk-toggle" class="bulk-toggle">
+          <button class="bulk-btn active" data-bulk="1">×1</button>
+          <button class="bulk-btn" data-bulk="10">×10</button>
+          <button class="bulk-btn" data-bulk="25">×25</button>
+          <button class="bulk-btn" data-bulk="MAX">MAX</button>
+        </div>
+        <button id="sheet-close" class="circle-btn sm-btn" aria-label="Close">✕</button>
+      </div>
+    </div>
+    <div id="sheet-content" class="sheet-content"></div>
+  </section>
+
+  <!-- Bottom 5-Tab Navigation -->
+  <nav id="bottom-nav" aria-label="Main Navigation">
+    <button class="nav-btn" data-tab="stations"><span>☕</span><small>Stations</small></button>
+    <button class="nav-btn" data-tab="staff"><span>🧑‍🍳</span><small>Staff</small><i class="dot hidden" id="dot-staff"></i></button>
+    <button class="nav-btn" data-tab="upgrades"><span>⬆️</span><small>Upgrades</small><i class="dot hidden" id="dot-upgrades"></i></button>
+    <button class="nav-btn" data-tab="cities"><span>🏙️</span><small>Cities</small></button>
+    <button class="nav-btn" data-tab="shop"><span>🛍️</span><small>Shop</small></button>
+  </nav>
+
+  <!-- Offline Earnings Modal -->
+  <div id="modal-offline" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-icon">🌙</div>
+      <h2>Welcome Back!</h2>
+      <p>Your staff earned cash while you were away (<strong id="offline-time">0m</strong>).</p>
+      <div class="reward-box" id="offline-amount">+$0</div>
+      <div class="modal-stack">
+        <button id="btn-offline-2x" class="btn btn-amber">Claim 2× (Watch Ad)</button>
+        <button id="btn-offline-1x" class="btn btn-cream">Claim 1×</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Daily Reward Modal -->
+  <div id="modal-daily" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-icon">🎁</div>
+      <h2>Daily Login Reward</h2>
+      <p id="daily-desc">Day 1 Streak Bonus</p>
+      <div class="reward-box" id="daily-reward-text">+$100 · +5 ◆</div>
+      <div class="modal-stack">
+        <button id="btn-daily-claim" class="btn btn-sage">Claim Reward</button>
+        <button id="btn-daily-close" class="btn btn-cream">Later</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mock Rewarded Ad Modal -->
+  <div id="modal-ad" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <span class="dev-badge">DEV MOCK AD</span>
+      <h2 id="ad-title">Rewarded Video</h2>
+      <p>Confirming completion before granting reward…</p>
+      <div class="ad-progress"><div id="ad-bar" class="ad-progress-fill"></div></div>
+      <div class="ad-count" id="ad-countdown">3</div>
+      <button id="btn-ad-cancel" class="btn btn-cream">Cancel</button>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="modal-settings" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h2>Settings</h2>
+      <div class="setting-list">
+        <div class="setting-row"><span>Sound Effects</span><button id="opt-sfx" class="toggle on">ON</button></div>
+        <div class="setting-row"><span>Cafe Music</span><button id="opt-music" class="toggle on">ON</button></div>
+        <div class="setting-row"><span>Haptics</span><button id="opt-haptics" class="toggle on">ON</button></div>
+        <div class="setting-row">
+          <span>Graphics</span>
+          <div class="seg-group">
+            <button class="seg-btn" data-gfx="low">Low</button>
+            <button class="seg-btn active" data-gfx="medium">Med</button>
+            <button class="seg-btn" data-gfx="high">High</button>
+          </div>
+        </div>
+        <div class="setting-row"><span>Reset Progress</span><button id="btn-reset-save" class="btn btn-danger">Reset</button></div>
+      </div>
+      <p class="ver-note">BrewRush: Idle Cafe v2.0 · Orthographic 3D</p>
+      <button id="btn-settings-close" class="btn btn-cream full">Done</button>
+    </div>
+  </div>
+
+  <!-- BrewRush V6: Empire View Overlay -->
+  <div id="modal-empire" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="empire-title">
+    <div class="modal-card empire-modal">
+      <div class="sheet-header">
+        <h2 id="empire-title">🌐 Global Empire</h2>
+        <button id="btn-empire-close" class="circle-btn sm-btn" aria-label="Close Empire View">✕</button>
+      </div>
+      <div class="empire-tabs">
+        <button class="emp-tab active" data-etab="properties">Real Estate</button>
+        <button class="emp-tab" data-etab="investors">Investors</button>
+        <button class="emp-tab" data-etab="factories">Factories</button>
+        <button class="emp-tab" data-etab="intel">Analytics</button>
+      </div>
+      <div id="empire-content" class="empire-content"></div>
+    </div>
+  </div>
+
+  <!-- Rotate Device Overlay (Portrait Browser Guard) -->
+  <div id="rotate-device-overlay" aria-live="polite">
+    <div class="rot-icon">📱</div>
+    <h2>Rotate to Landscape</h2>
+    <p>BrewRush: Idle Cafe is designed for horizontal landscape gameplay.</p>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden" role="status"></div>
+
+  <script type="module" src="./src/GameManager.js"></script>
+</body>
+</html>
