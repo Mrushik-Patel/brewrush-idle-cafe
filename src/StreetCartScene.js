@@ -649,7 +649,7 @@ export function buildStreetStation(st,makeCup){
 const stationFinishCache=new Map();
 export function finishDetailedStation(group,locationId){
   if(!stationFinishCache.has(locationId)){
-    const solid=(color,roughness=.5,metalness=.12)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+    const solid=(color,roughness=.5,metalness=.12)=>{const m=new THREE.MeshStandardMaterial({color,roughness,metalness});m.userData.sharedStreetAsset=true;return m;};
     const finishes={
       street_cart:[streetMaterial('wood',0x698074),streetMaterial('wood',0x829d90),streetMaterial('wood',0xf5e4c3),solid(0xc89a53,.4,.5)],
       cozy_cafe:[streetMaterial('plaster',0x40a4b7),solid(0x4caec1,.48),solid(0xf1faf9,.31,.05),solid(0xb8cbd1,.30,.65)],

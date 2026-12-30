@@ -1,4 +1,5 @@
 import { STATIONS, STAFF_DEFS, UPGRADE_DEFS, LOCATIONS, MILESTONES } from './config.js';
+import {highestOpenedLocation,getSavedCafePassiveRate} from './BusinessPortfolio.js';
 
 export class EconomyManager {
   getLocation(state) {
@@ -154,6 +155,7 @@ export class EconomyManager {
   }
 
   getCityRequirement(state,index){
+    if(index===highestOpenedLocation(state)+1&&state.locationIndex!==highestOpenedLocation(state))return 'Manage '+LOCATIONS[highestOpenedLocation(state)].name+' first';
     const orders=[0,180,1500,6000,18000][index]||0;
     const espresso=[0,10,15,20,25][index]||0;
     if((state.totalServed||0)<orders)return 'Serve '+orders+' customers';
@@ -169,12 +171,11 @@ export class EconomyManager {
   }
 
   getPreviousPassiveRate(state){
-    const caps={street_cart:8,cozy_cafe:29,airport_lounge:95,rooftop_cafe:280,beach_resort:700};
     const current=state.locationIndex||0;
     let rate=0;
-    for(let i=0;i<current;i++){
-      const id=LOCATIONS[i].id,old=state.locationProgress?.[id]?.passiveRate;
-      if(Number.isFinite(old)&&old>0)rate+=Math.min(caps[id],old);
+    for(let i=0;i<=highestOpenedLocation(state);i++){
+      if(i===current)continue;
+      rate+=getSavedCafePassiveRate(state,i);
     }
     return rate;
   }

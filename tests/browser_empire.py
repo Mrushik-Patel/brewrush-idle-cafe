@@ -38,26 +38,26 @@ with sync_playwright() as w:
  p.locator('#sheet-close').click();p.locator('#btn-empire').click();tab(p,'properties')
  assert p.locator('.row-card').filter(has_text='Street Corner Lot').locator('button').is_disabled()
  tab(p,'investors');assert p.locator('.row-card').filter(has_text='Roaster Ventures').locator('button').is_disabled()
- tab(p,'factories');assert p.locator('.row-card').filter(has_text='Coffee Plantation').locator('button').is_disabled()
+ tab(p,'factories');assert p.locator('.row-card').filter(has_text='Coffee Plantation').locator('button').filter(has_text='Locked').is_disabled()
  print('PASS 6M cash cannot bypass early gates',flush=True);assert not errors,errors;c.close()
  c,p,errors=setup(b,{'cash':10000000,'totalServed':6500,'level':30,'locationIndex':4,'stations':{'espresso':32},'staff':{'barista':0},'upgrades':{'seating':4},'empire':{'ownedProperties':['prop_street','prop_mall','prop_airport'],'facilities':{'fac_plantation':9,'fac_processing':2,'fac_roastery':1}}})
  p.locator('#btn-empire').click();tab(p,'properties')
  p.locator('.row-card').filter(has_text='Downtown Building').locator('button').click()
- assert p.locator('#district-name').inner_text()=='Real Estate District'
+ p.wait_for_function('__qaScene.districtKind==="city"&&__qaState().empire.ownedProperties.includes("prop_downtown")')
  assert p.evaluate('window.__qaState().empire.ownedProperties.includes("prop_downtown")')
- assert p.evaluate('window.__qaScene.districtRoot.name')=='real_estate_district'
+ assert p.evaluate('window.__qaScene.cityEstateMap.get("prop_downtown").userData.siteStatus.owned')
  shot(p,'01-property-district');p.locator('#btn-return-cafe').click()
  assert p.evaluate('window.__qaScene.districtScene===null')
  p.locator('#btn-empire').click();tab(p,'factories')
- p.locator('.row-card').filter(has_text='Packaging Plant').locator('button').click()
- assert p.locator('#district-name').inner_text()=='Production District'
+ p.locator('.row-card').filter(has_text='Packaging Plant').locator('button').filter(has_text='Build').click()
+ p.wait_for_function('__qaScene.districtKind==="city"&&__qaState().empire.facilities.fac_packaging===1')
  assert p.evaluate('window.__qaState().empire.facilities.fac_packaging')==1
- assert p.evaluate('window.__qaScene.districtRoot.name')=='production_district'
+ assert p.evaluate('window.__qaScene.cityEstateMap.get("fac_packaging").userData.siteStatus.level===1')
  shot(p,'02-production-district');p.locator('#btn-return-cafe').click()
  p.reload(wait_until='domcontentloaded',timeout=90000)
  assert p.evaluate('window.__qaState().empire.facilities.fac_plantation')==9
  assert p.evaluate('window.__qaState().empire.facilities.fac_packaging')==1
  assert p.evaluate('window.__qaState().empire.ownedProperties.length')==4
  assert not errors,errors
- print('PASS physical empire views, existing possessions, real purchase, return and reload',flush=True)
+ print('PASS connected municipal empire, existing possessions, actual purchase, return and reload',flush=True)
  b.close()

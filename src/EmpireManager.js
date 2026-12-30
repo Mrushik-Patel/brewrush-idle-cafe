@@ -1,5 +1,6 @@
 import { PROPERTIES, AI_INVESTORS, FACTORIES } from './empireConfig.js';
 import { formatMoney, LOCATIONS } from './config.js';
+import {highestOpenedLocation} from './BusinessPortfolio.js';
 
 export function createDefaultEmpireState() {
   return {
@@ -59,22 +60,22 @@ export class EmpireManager {
     const list=PROPERTIES.findIndex(p=>p.id===propId);if(list<0)return 'Unavailable';
     if(this.ensure(state).ownedProperties.includes(propId))return '';
     const city=Math.min(4,list+1),orders=[220,750,1600,3500,6500][list];
-    if((state.locationIndex||0)<city)return 'Open '+LOCATIONS[city].name;
+    if(highestOpenedLocation(state)<city)return 'Open '+LOCATIONS[city].name;
     return (state.totalServed||0)<orders?'Serve '+orders+' customers':'';
   }
 
   investorRequirement(state,id){
     const i=AI_INVESTORS.findIndex(v=>v.id===id);if(i<0)return 'Unavailable';
     if(this.ensure(state).equitySold[id])return '';
-    if((state.locationIndex||0)<i+1)return 'Open '+LOCATIONS[i+1].name;
+    if(highestOpenedLocation(state)<i+1)return 'Open '+LOCATIONS[i+1].name;
     const orders=[350,1300,3500][i];return (state.totalServed||0)<orders?'Serve '+orders+' customers':'';
   }
 
   factoryRequirement(state,id){
     const i=FACTORIES.findIndex(f=>f.id===id);if(i<0)return 'Unavailable';
     const lvl=this.ensure(state).facilities[id]||0;
-    if((state.locationIndex||0)<i+1)return 'Open '+LOCATIONS[i+1].name;
-    const cap=Math.min(12,3+Math.max(0,(state.locationIndex||0)-i-1)*3);
+    if(highestOpenedLocation(state)<i+1)return 'Open '+LOCATIONS[i+1].name;
+    const cap=Math.min(12,3+Math.max(0,highestOpenedLocation(state)-i-1)*3);
     if(lvl>=cap)return 'Local factory limit';
     const orders=[300,1200,2800,6000][i]+lvl*lvl*35;
     return (state.totalServed||0)<orders?'Serve '+orders+' customers':'';

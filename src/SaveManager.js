@@ -1,4 +1,5 @@
-import { SAVE_VERSION } from './config.js';
+import { SAVE_VERSION, LOCATIONS } from './config.js';
+import {highestOpenedLocation} from './BusinessPortfolio.js';
 
 const SAVE_KEY = 'brewrush_idle_cafe_save';
 const BACKUP_KEY = SAVE_KEY + '_previous';
@@ -22,6 +23,7 @@ export function createDefaultState() {
     xp: 0,
     level: 1,
     locationIndex: 0,
+    highestLocationIndex: 0,
     locationProgress: {
       street_cart: { passiveRate: 0, invested: 0 },
     },
@@ -88,6 +90,8 @@ export class SaveManager {
       ...base,
       ...data,
       version: SAVE_VERSION,
+      locationIndex:Number.isInteger(data.locationIndex)?Math.max(0,Math.min(LOCATIONS.length-1,data.locationIndex)):0,
+      highestLocationIndex:highestOpenedLocation(data),
       cash: Number.isFinite(data.cash) && data.cash >= 0 ? data.cash : base.cash,
       gems: Number.isFinite(data.gems) && data.gems >= 0 ? data.gems : base.gems,
       stations: { ...base.stations, ...(data.stations || {}) },

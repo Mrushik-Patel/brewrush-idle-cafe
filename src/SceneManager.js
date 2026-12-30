@@ -5,6 +5,7 @@ import { buildLocationEnvironment, buildDetailedStationVisual } from './Location
 import { buildStreetCartScene, buildStreetStation, finishDetailedStation } from './StreetCartScene.js';
 import { buildDetailedLocation } from './DetailedLocations.js';
 import {buildCityFabric,tickCityFabric} from './CityFabric.js';
+import {CITY_SITES,citySiteState,citySiteSignature,makeCitySite} from './CityEstate.js';
 import { buildEmpireDistrict } from './EmpireDistrict.js';
 import { makeOutdoorReflection, loadPhotographicSky, loadUrbanProbe } from './StreetMaterials.js';
 import { makeStreetCharacter } from './StreetCharacter.js';
@@ -930,6 +931,67 @@ export class SceneManager {
     geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());
   }
 
+  syncCityEstate(state,builtId=null) {
+    if(!this.cityFabric)return false;
+    if(!this.cityEstateRoot||this.cityEstateRoot.parent!==this.cityFabric){
+      this.cityEstateRoot=new THREE.Group();this.cityEstateRoot.name='owned_city_estate';
+      this.cityFabric.add(this.cityEstateRoot);this.cityEstateMap=new Map();
+    }
+    for(const site of CITY_SITES){
+      const status=citySiteState(state,site),signature=citySiteSignature(status);
+      const old=this.cityEstateMap.get(site.id);
+      if(old?.userData.signature===signature)continue;
+      if(old){
+        const development=old.getObjectByName('site_development');
+        if(development)this.constructionAnimations.delete(development);
+        this.cityEstateRoot.remove(old);this.disposeWorld(old);
+      }
+      const lot=makeCitySite(site,status);this.cityEstateRoot.add(lot);this.cityEstateMap.set(site.id,lot);
+      if(builtId===site.id&&status.owned){
+        const body=lot.getObjectByName('site_development');
+        if(body)this.animateConstruction(body,new THREE.Vector3(site.x,.18,site.z),true);
+      }
+    }
+    return true;
+  }
+  focusCitySite(id){
+    const lot=this.cityEstateMap?.get(id);
+    if(!this.cityFabric||!lot)return false;
+    this.cameraCtrl.focusOn({x:lot.position.x,z:lot.position.z},.82);
+    return true;
+  }
+  citySiteHit(ray){
+    if(!this.cityFabric||!this.cityEstateMap)return null;
+    let nearest=null,dist=Infinity;
+    for(const lot of this.cityEstateMap.values()){
+      const site=lot.userData.citySite;
+      const bounds=new THREE.Box3(new THREE.Vector3(site.x-4.35,0,site.z-3.65),
+        new THREE.Vector3(site.x+4.35,lot.userData.siteStatus.owned?(site.kind==='cafes'&&site.index===3?8.0:site.kind==='properties'&&site.index===3?8.0:4.4):1.5,site.z+3.65));
+      const hit=ray.intersectBox(bounds,new THREE.Vector3());
+      if(hit&&hit.distanceToSquared(ray.origin)<dist){dist=hit.distanceToSquared(ray.origin);nearest=site;}
+    }
+    return nearest;
+  }
+
+  enterCityOverview(state,builtId=null){
+    // Urban cafés are already in the city. Other venues retain their own
+    // detailed operations and open this same municipal overview on demand.
+    if(this.cityFabric){this.syncCityEstate(state,builtId);return true;}
+    this.exitDistrict(false);
+    const mapScene=new THREE.Scene();mapScene.background=this.streetSky||new THREE.Color(0xb8d6e8);
+    mapScene.environment=this.urbanProbe||this.streetReflection;mapScene.environmentIntensity=.65;
+    mapScene.fog=new THREE.Fog(0xa7bcc8,48,130);
+    const hemi=new THREE.HemisphereLight(0xd1eaff,0xa7a59b,.82);mapScene.add(hemi);
+    const sun=new THREE.DirectionalLight(0xfff3df,2.2);sun.position.set(-10,16,11);
+    sun.castShadow=this.quality!=='low';sun.shadow.mapSize.set(1024,1024);
+    Object.assign(sun.shadow.camera,{left:-25,right:25,top:25,bottom:-25});sun.shadow.normalBias=.015;mapScene.add(sun,sun.target);
+    this.districtRoot=buildCityFabric({cozy:true,overview:true});
+    this.cityFabric=this.districtRoot;this.cityEstateRoot=null;this.cityEstateMap=null;
+    mapScene.add(this.districtRoot);this.districtScene=mapScene;this.districtSun=sun;this.districtKind='city';
+    this.cameraCtrl.setStreetLayout(true,true);this.cameraCtrl.zoom=.36;this.cameraCtrl._applyFrustum();
+    this.syncCityEstate(state,builtId);return true;
+  }
+
   enterDistrict(kind,state,builtId=null){
     this.exitDistrict(false);
     const district=new THREE.Scene();district.background=this.streetSky||new THREE.Color(0xa7bcc8);
@@ -946,9 +1008,11 @@ export class SceneManager {
   }
   exitDistrict(resetCamera=true){
     if(!this.districtScene)return;
+    const wasCity=this.districtKind==='city';
     this.disposeWorld(this.districtRoot);
     if(this.districtSun?.shadow.map)this.districtSun.shadow.map.dispose();
     this.districtScene=null;this.districtRoot=null;this.districtSun=null;this.districtKind=null;this.districtBuild=null;
+    if(wasCity){this.cityFabric=null;this.cityEstateRoot=null;this.cityEstateMap=null;for(const [g,a] of this.constructionAnimations)if(g.userData.modelDisposed)this.constructionAnimations.delete(g);}
     if(resetCamera)this.cameraCtrl.setStreetLayout(true,!!this.cityFabric);
   }
 
@@ -973,6 +1037,7 @@ export class SceneManager {
       }
       const next=street?buildStreetCartScene():buildDetailedLocation(loc.id);
       this.locationGroup=next.root;
+      this.cityEstateRoot=null;this.cityEstateMap=null;
       this.cityFabric=(street||loc.id==='cozy_cafe')?buildCityFabric({cozy:!street}):null;
       if(this.cityFabric)this.locationGroup.add(this.cityFabric);
       this.streetCar=next.car;
@@ -1171,12 +1236,13 @@ export class SceneManager {
     window.addEventListener('resize', () => this.resize());
     document.addEventListener('fullscreenchange', () => this.resize());
     this.renderer.domElement.addEventListener('pointerup', (e) => {
-      if (this.cameraCtrl.dragMoved || this.districtScene || (e.pointerType==="mouse"&&e.button!==0)) return;
+      if (this.cameraCtrl.dragMoved || (this.districtScene&&this.districtKind!=='city') || (e.pointerType==="mouse"&&e.button!==0)) return;
       const rect = this.renderer.domElement.getBoundingClientRect();
       this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       this.raycaster.setFromCamera(this.pointer, this.cameraCtrl.camera);
 
+      if(this.districtKind==='city'){const plot=this.citySiteHit(this.raycaster.ray);if(plot&&this.onInteract)this.onInteract({type:'city-site',id:plot.id,x:e.clientX,y:e.clientY});return;}
       if (this.vipGroup.visible) {
         const vipHits = this.raycaster.intersectObject(this.vipGroup, true);
         if (vipHits.length > 0 && this.onInteract) {
@@ -1193,7 +1259,10 @@ export class SceneManager {
           x: e.clientX,
           y: e.clientY,
         });
+        return;
       }
+      const plot=this.citySiteHit(this.raycaster.ray);
+      if(plot&&this.onInteract)this.onInteract({type:'city-site',id:plot.id,x:e.clientX,y:e.clientY});
     });
   }
 
@@ -1204,10 +1273,11 @@ export class SceneManager {
     if(this.cityFabric){
       tickCityFabric(this.cityFabric,dt,this.cameraCtrl);
       const t=this.cameraCtrl.target;
-      this.sunLight.target.position.set(t.x,0,t.z);
-      this.sunLight.position.set(t.x-10,16,t.z+11);
+      const citySun=this.districtKind==='city'?this.districtSun:this.sunLight;
+      citySun.target.position.set(t.x,0,t.z);
+      citySun.position.set(t.x-10,16,t.z+11);
       const radius=THREE.MathUtils.clamp(12/this.cameraCtrl.zoom,12,33);
-      const shadow=this.sunLight.shadow.camera;
+      const shadow=citySun.shadow.camera;
       if(Math.abs(shadow.right-radius)>.25){shadow.left=-radius;shadow.right=radius;shadow.top=radius;shadow.bottom=-radius;shadow.updateProjectionMatrix();}
     }
     if(this.quality!=='low' && this.locationGroup && this.clock-(this.lastClothTick||0)>.10){

@@ -19,3 +19,7 @@
 
 - [x] V8.2 fix reported Cozy 1050-served purchase dead zone without reducing saved cash or bypassing next city gate. Intermediate capacity/visual improvements, matured offline service count, exact-save fixture and once-only tests.
 - [ ] Owner visual acceptance after bright modern Cozy material/architectural pass; continue richer distinct city assets and profiled Android optimization, not arbitrary map expansion.
+
+- [x] V8.3 same-road-grid city ownership; factory/property physical purchase and in-map upgrade, branch snapshots, free management switching with high-water gates and no doubled passive income. All locations can open municipal overview.
+- [ ] Real international café city visits with authenticated opt-in, server-side validated versioned public snapshots, read-only visitors, privacy/moderation, actual account and network tests. No fake players; no external service deployment yet.
+- [ ] Convert factory passive-only abstraction into deeper supply-chain inventory with real bounded delivery, material flow, rent/wages/net accounting and per-site staff simulation incl. non-active sites; preserve current save/economic benefits and test migrations. Continue SimCity visual acceptance and physical Android profiling.

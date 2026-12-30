@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { kit, board, building, tree, planter, bench, vehicle, batchStreetScenery } from './StreetCartScene.js';
-import { streetMaterial } from './StreetMaterials.js';
+import { streetMaterial,leafCardMaterial } from './StreetMaterials.js';
 import { PROPERTIES, FACTORIES } from './empireConfig.js';
 
-const W=0xe8dfce,STEEL=0x9eaeaa,DARK=0x3b554b;
+const W=0xe4eff1,STEEL=0x9eaeaa,DARK=0x246481;
 function nameplate(k,g,name,detail,w=4.9){
   board(g,k,name,detail,w,.62,0,1.10,3.73,'#365b4b');
 }
@@ -23,9 +23,9 @@ function locked(k,g,name){
   nameplate(k,g,name,'AVAILABLE LOT');
 }
 function warehouse(k,g,w,d,h,title,sub,trim=DARK){
-  k.box(g,w,h,d,0,h/2+.12,-.55,streetMaterial('brick',0xd1c8b7));
+  k.box(g,w,h,d,0,h/2+.12,-.55,streetMaterial('plaster',0xd5e3e5));
   k.box(g,w+.35,.23,d+.35,0,h+.23,-.55,trim);
-  k.box(g,w-.30,.085,d-.30,0,h+.39,-.55,streetMaterial('paving',0xa6afa7));
+  k.box(g,w-.30,.085,d-.30,0,h+.39,-.55,streetMaterial('paving',0xb0c8d0));
   for(let x=-w/2+.30;x<w/2;x+=.54)k.box(g,.06,.045,d-.35,x,h+.46,-.55,0x6b8278,false);
   for(const x of [-w*.28,w*.28]){k.box(g,.76,.28,.72,x,h+.59,-.85,k.mat(0x8b9692,.4,.35));for(let i=0;i<4;i++)k.box(g,.68,.025,.055,x,h+.75,-1.10+i*.15,0x64746c,false);}
   for(let z=-.55-d/2+.28;z<-.55+d/2;z+=.84){
@@ -42,23 +42,51 @@ function warehouse(k,g,w,d,h,title,sub,trim=DARK){
 }
 const COLORS={roof:0x9eaaa3,soil:0x8c7460,crop:0x48734c};
 function plantation(k,g,level){
-  const growth=Math.min(4,Math.floor((level-1)/3));
-  const rows=3+growth;
-  for(let r=0;r<rows;r++){
-    const z=-2.55+r*.72; k.box(g,5.2,.065,.49,-1.10,.13,z,streetMaterial('wood',0x78583d));
+  const growth=Math.min(4,Math.max(0,level-1)),rows=3+growth;
+  const soil=streetMaterial('grass',0x6a4e33),leaves=new THREE.InstancedMesh(new THREE.PlaneGeometry(.23,.30),leafCardMaterial(),rows*8*14),dummy=new THREE.Object3D();
+  let seed=481;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+  let ix=0;
+  // Irrigated planting beds and planted coffee foliage. Empty prepared beds
+  // make planned growth visible; each initial level adds a real row.
+  for(let r=0;r<7;r++){
+    const z=-2.55+r*.72;
+    k.box(g,5.2,.085,.49,-1.10,.15,z,soil,false);
+    k.cyl(g,.022,.022,5.05,-1.1,.205,z+.21,0x446268,8).rotation.z=Math.PI/2;
+    if(r>=rows)continue;
     for(let i=0;i<8;i++){
-      const x=-3.35+i*.62;k.cyl(g,.031,.045,.30,x,.29,z,0x755034,7);
-      const crop=k.sphere(g,.24,x,.48,z,r%2?0x657f48:0x526f43);crop.scale.set(1.05,.83,.97);
-      if(i%2===0)k.sphere(g,.045,x+.12,.54,z+.13,0xa84d39);
+      const x=-3.35+i*.62;k.cyl(g,.027,.039,.37,x,.32,z,0x655840,7);
+      for(let l=0;l<14;l++){
+        const a=l*2.399+rnd()*.40,t=rnd()*.6+.4;
+        dummy.position.set(x+Math.cos(a)*.19*t,.47+rnd()*.22,z+Math.sin(a)*.19*t);
+        dummy.rotation.set(rnd()*Math.PI, a, rnd()*Math.PI);
+        dummy.scale.setScalar(.55+rnd()*.5);dummy.updateMatrix();
+        leaves.setMatrixAt(ix,dummy.matrix);leaves.setColorAt(ix++,new THREE.Color().setHSL(.23+rnd()*.055,.34,.57+rnd()*.24));
+      }
+      if(i%2===0)for(const m of [-1,1])k.sphere(g,.032,x+m*.10,.57,z+.10,0xb7453a);
     }
   }
-  building(g,k,{x:2.75,z:-1.25,w:2.45,d:2.55,h:2.28,color:0xe1c7a6,trim:0x5f7b59,name:'FARM STORE',sub:'GREEN BEANS',roof:'gable',windows:1});
-  for(let i=0;i<growth+1;i++){k.box(g,.55,.42,.49,1.4+i*.59,.34,2.06,streetMaterial('wood'));k.box(g,.57,.07,.51,1.4+i*.59,.57,2.06,0x795e45);}
-  if(growth>=2){for(const x of [1.55,3.85])for(const z of [.75,2.2])k.box(g,.10,1.75,.10,x,.98,z,DARK);k.box(g,2.50,.10,1.66,2.7,1.94,1.46,0x5c856c);}
+  leaves.castShadow=true;leaves.receiveShadow=true;g.add(leaves);
+  // Paved packing bay, utility shed, irrigation reservoir, and actual loading space.
+  k.box(g,3.85,.10,6.4,3.05,.15,-.35,streetMaterial('paving',0xc9d7d8),false);
+  building(g,k,{x:2.78,z:-1.45,w:2.6,d:2.7,h:2.4,color:0xe5ece0,trim:0x327e91,name:'FARM STORE',sub:'GREEN BEANS',roof:'gable',awning:0x438c9c});
+  const tank=k.mat(0xa5c2c8,.30,.58);
+  k.cyl(g,.37,.37,1.30,4.30,.85,-2.55,tank,20);k.cyl(g,.40,.37,.12,4.30,1.55,-2.55,tank,20);
+  k.cyl(g,.026,.026,1.20,3.72,.27,-2.55,0x516e71,10).rotation.z=Math.PI/2;
+  for(const x of [1.83,3.96])for(const z of [.25,1.57])k.box(g,.11,1.88,.11,x,1.16,z,0x3e6975);
+  k.box(g,2.36,.10,1.49,2.90,2.13,.92,k.mat(0x388ca3,.52,.24));
+  for(let i=0;i<Math.min(6,level);i++){
+    const x=1.86+(i%3)*.65,z=.58+Math.floor(i/3)*.55;
+    k.box(g,.52,.38,.47,x,.40,z,streetMaterial('wood',0xd5c1a3));k.box(g,.53,.045,.48,x,.61,z,0xb69973);
+  }
+  k.box(g,8.6,.05,1.10,0,.12,2.83,streetMaterial('asphalt'),false);
+  const truck=vehicle(k,0x43889b);truck.scale.set(.95,.78,.82);truck.position.set(2.75,.19,2.68);g.add(truck);
+  for(let i=0;i<Math.min(6,Math.max(0,level-5));i++){
+    const xx=2.15+(i%3)*.48,zz=1.80+Math.floor(i/3)*.49;k.box(g,.38,.48,.38,xx,.45,zz,streetMaterial('wood',0xcaa67f));
+  }
 }
 function factory(k,g,index,level){
   if(index===0){plantation(k,g,level);nameplate(k,g,'COFFEE PLANTATION','LEVEL '+level);return;}
-  const growth=Math.min(4,Math.floor((level-1)/3));
+  const growth=Math.min(4,Math.max(0,level-1));
   const w=4.5+growth*.53,h=2.8+growth*.27,d=3.7;
   warehouse(k,g,w,d,h,['','BEAN PROCESSING','ROASTING WORKS','PACKAGING PLANT'][index],'LEVEL '+level,[0,DARK,0x945d4a,0x526b77][index]);
   // Manufacturing machinery evolves from one unit into a visible bank of
@@ -77,6 +105,9 @@ function factory(k,g,index,level){
   }
   if(index===2){for(const x of [-3.5,-2.75]){k.cyl(g,.24,.24,.92,x,.57,2.15,0x8b5b3e,12);k.cyl(g,.25,.25,.06,x,1.06,2.15,STEEL,12);}}
   if(index===3){k.box(g,4.6,.12,.96,0,.23,1.92,0xaaa69b);k.box(g,2.0,.12,1.18,0,.17,2.64,0xc0c0b1);for(let i=0;i<5;i++)k.box(g,.53,.55,.48,-1.8+i*.68,.47,2.45,streetMaterial('wood',0xd2b88d));}
+  k.box(g,9.0,.055,1.21,0,.126,2.75,streetMaterial('asphalt'),false);
+  for(const x of [-4.08,4.08])k.box(g,.085,.014,1.12,x,.163,2.75,0xf1dd96,false);
+  for(let i=0;i<Math.min(6,Math.max(0,level-5));i++)k.box(g,.28,.26,.40,-w*.36+i*.44,h+.61,-.92,k.mat(0x8b9aa2,.36,.55),false);
   const lorry=vehicle(k,index===2?0x9e5041:0x607b83);lorry.scale.setScalar(1.08);lorry.position.set(2.65,.12,2.16);g.add(lorry);
   nameplate(k,g,['','PROCESSING MILL','ROASTERY','PACKAGING'][index],'LEVEL '+level);
 }
@@ -140,4 +171,19 @@ export function buildEmpireDistrict(kind,state){
   k.box(root,47,.09,6,0,.03,16.0,streetMaterial('grass'),false);
   for(const [x,z] of [[-18,-9],[18,-9],[-18,9],[18,9],[-11,10.3],[11,10.3],[-12,-15],[-4,-15],[4,-15],[12,-15]])tree(root,k,x,z,.9);
   const lots=new Set(root.children.filter(o=>entries.some(e=>o.name===e.id)));for(const lot of lots)batchStreetScenery(lot,new Set());batchStreetScenery(root,lots);return root;
+}
+
+// Same physical, state-derived plot used in connected city and standalone
+// districts. No separate ownership or passive revenue is created.
+export function buildEmpirePlot(kind,id,status){
+  const k=kit(),root=new THREE.Group(),entries=kind==='factories'?FACTORIES:PROPERTIES;
+  const index=entries.findIndex(e=>e.id===id);if(index<0)throw new Error('Unknown city plot '+id);
+  const g=plot(k,root,0,0,10.4,8.0);g.name=id;g.userData.dynamicCityPlot=true;
+  const content=new THREE.Group();content.name='site_development';g.add(content);
+  if(kind==='factories'){
+    if(status.owned)factory(k,content,index,status.level);else locked(k,content,entries[index].name.toUpperCase());
+  }else{
+    if(status.owned)property(k,content,index,entries[index].name.toUpperCase());else locked(k,content,entries[index].name.toUpperCase());
+  }
+  batchStreetScenery(content,new Set());batchStreetScenery(g,new Set([content]));root.remove(g);return g;
 }

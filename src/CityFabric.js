@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {kit, batchStreetScenery, vehicle} from './StreetCartScene.js';
 import {streetMaterial,leafCardMaterial} from './StreetMaterials.js';
+import {RESERVED_BLOCKS} from './CityEstate.js';
 
 // Each municipal block is a separately culled mesh cluster. The playable
 // cafe, its hit targets, customer queue and economy are not part of this layer.
@@ -151,7 +152,7 @@ function block(root,k,{x,z,w,d,style,seed,park=false}){
   }
   batchStreetScenery(g,new Set());
 }
-export function buildCityFabric({cozy=false}={}){
+export function buildCityFabric({cozy=false,overview=false}={}){
   const root=new THREE.Group(),k=kit();root.name='continuous_city';root.userData.cityBounds=WORLD;
   // This base extends below the existing playable block, never above it.
   k.box(root,170,.30,154,0,-.39,0,streetMaterial('lawn'),false);
@@ -185,7 +186,22 @@ export function buildCityFabric({cozy=false}={}){
       continue;
     }
     if(w<6||d<5)continue;
+    if(RESERVED_BLOCKS.has(i+':'+j)){
+      // Existing road-bounded plot, not an expanded map. Landscape buffer
+      // keeps all future construction clear of lanes and surrounding houses.
+      const plot=new THREE.Group();plot.name='business_land';root.add(plot);
+      k.box(plot,w,.13,d,x,.025,z,streetMaterial('paving',0xdfe7e7),false);
+      k.box(plot,w-.3,.024,d-.3,x,.104,z,streetMaterial('lawn'),false);
+      batchStreetScenery(plot,new Set());count++;continue;
+    }
     block(root,k,{x,z,w,d,style:(i+j)%3,seed:1000+i*37+j*111,park:(i*3+j)%7===0});count++;
+  }
+  if(overview){
+    // Other venues open the same municipal registry, with a civic hub in
+    // the center rather than duplicating the active detailed venue.
+    block(root,k,{x:0,z:-5,w:22,d:17,style:0,seed:2097,park:true});
+    k.box(root,50,.09,cozy?6:5.4,0,-.015,cozy?8.3:8,streetMaterial('asphalt'),false);
+    for(let x=-23;x<24;x+=3.1)k.box(root,1.55,.012,.095,x,.04,cozy?8.3:8,P.paint,false);
   }
   // The neighboring public car park and planted pedestrian square fill the
   // former empty wings of the original block. No new path crosses the cafe.

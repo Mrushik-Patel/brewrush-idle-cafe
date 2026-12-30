@@ -74,7 +74,7 @@ const facadeQueue=new WeakMap();
 function queueFacadeBatch(parent,model){
   let world=parent;
   while(world&&!/^(street_cart_diorama|location_|real_estate_district|production_district)/.test(world.name)){
-    if(world.userData.upgradeThreshold)return;
+    if(world.userData.upgradeThreshold||world.userData.dynamicCityPlot)return;
     world=world.parent;
   }
   if(!world)return;
