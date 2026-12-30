@@ -17,6 +17,10 @@ export class StationManager {
     });
   }
 
+  resetRuntime() {
+    for (const rt of this.runtime.values()) { rt.state = 'locked'; rt.elapsed = 0; rt.orderCustomerId = null; }
+  }
+
   syncWithState(gameState) {
     const readyMap = {};
     STATIONS.forEach((st) => {

@@ -1,0 +1,11 @@
+# Priority backlog (owner master blueprint)
+
+- [x] P0: original Git checkpoint, audit active modules and baseline landscape renders.
+- [x] P0: old save compatibility tests, previous save recovery, durable pending offline claim and explicit reset confirmation.
+- [ ] P1: Street Cart visual gate — browser screenshots at all three resolutions, drawer, manual serve, upgrade/reload and progressed fixture verified. Second pass added visible furniture, kiosk growth, construction animation/scaffold and premium buttons; verified upgrade/reload and compact 844×390 view. Review owner visual feedback; physical device unavailable, some outer buildings cropped at default framing. Improve street visual details/lighting as needed before P2.
+- [ ] P1: improve route geometry and pickup zone alignment, animation timing and robust HUD/touch target spacing. Current visual queue is still the existing basic grid; no separate seating/pickup simulation.
+- [ ] P2: SimCity-inspired original resource-to-construction pipeline with bean/milk/food inventory, supplier delivery and meaningful unlock requirements; authoritative fixed/bounded tick, order lifecycle and staff assignment; demand/capacity, ingredients, wages, rent and gross/net accounting; first hire/tutorial skip, balance comparable 10m/1h/1d/7d; cap boosts and offline sustainable production; inventory and robust recovery. Add transaction, rapid-tap and lifecycle tests; no forced resets.
+- [ ] P3: one distinct environment at a time (Cozy Cafe, Airport Lounge, Rooftop, Beach). Keep previous operations without passive double-counting and validate transitions; preserve all progression.
+- [ ] P4: live simulation rivals, pricing/reputation, inventory/suppliers, marketing, research, events and actionable analytics; test effects.
+- [ ] P5: correctly gate/validate current fictional property/equity/factories and integrate future franchises, acquisitions, logistics, delivery, HQ, expansion and seasons; all virtual currency only.
+- [ ] P6: Android wrapper/manifest/landscape, native lifecycle, notification permission and scheduling, real SDK test ads/billing verification, meaningful shop entitlements, privacy/disclosures, performance/accessibility, regression and signed packaging. No publication without explicit approval.

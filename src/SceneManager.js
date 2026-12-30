@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { STATIONS, GRAPHICS_PRESETS } from './config.js';
 import { CameraController } from './CameraController.js';
 import { buildLocationEnvironment, buildDetailedStationVisual } from './LocationBuilders.js';
+import { buildStreetCartScene, buildStreetStation } from './StreetCartScene.js';
 
 function createTileTex(a, b, grid = 4) {
   const c = document.createElement('canvas');
@@ -220,6 +221,20 @@ export function makeCartoonCharacter({
   return g;
 }
 
+export function disposeCharacter(mesh) {
+  const resources = new Set();
+  mesh.traverse(obj => { if(obj.geometry)resources.add(obj.geometry);if(obj.material)resources.add(obj.material); });
+  resources.forEach(r => r.dispose());
+}
+
+export function animateCharacter(mesh,phase,walking) {
+  const swing = walking ? Math.sin(phase)*.46 : 0;
+  const {legs,leftArm,rightArm} = mesh.userData;
+  if (!legs) return;
+  legs[0].rotation.x = swing; legs[1].rotation.x = -swing;
+  leftArm.rotation.x = -swing; rightArm.rotation.x = swing;
+}
+
 export class SceneManager {
   constructor(container, onInteract) {
     this.container = container;
@@ -241,14 +256,47 @@ export class SceneManager {
     this.stationMeshes = new Map();
     this.stationHitTargets = [];
     this.particles = [];
+    this.constructionAnimations = new Map();
     this.clock = 0;
 
     this.raycaster = new THREE.Raycaster();
     this.pointer = new THREE.Vector2();
 
     this._setupLights();
+    const beforeEnvironment = new Set(this.scene.children);
     this._buildEnvironment();
+    this.legacyEnvironment = new THREE.Group();
+    this.legacyEnvironment.name = 'legacy_cafe_environment';
+    for (const child of [...this.scene.children]) if (!beforeEnvironment.has(child)) this.legacyEnvironment.add(child);
+    this.scene.add(this.legacyEnvironment);
+    this.legacyCar = this.streetCar;
     this._buildStations();
+    this.legacyStations = this.stationMeshes;
+    this.legacyHitTargets = this.stationHitTargets;
+    this.streetStations = new Map();
+    this.streetHitTargets = [];
+    this.streetStationGroup = new THREE.Group();
+    for (const st of STATIONS) {
+      const {group, hitBox} = buildStreetStation(st, makeTakeawayCup);
+      this.streetStations.set(st.id, group);
+      this.streetHitTargets.push(hitBox);
+      this.streetStationGroup.add(group);
+    }
+    this.scene.add(this.streetStationGroup);
+    const street = buildStreetCartScene();
+    this.streetEnvironment = street.root;
+    this.cartCar = street.car;
+    this.streetUpgradeGroups = street.upgradeGroups;
+    this.kioskMilestones = street.kioskMilestones;
+    this.scene.add(this.streetEnvironment);
+    this.ambientPedestrians = [
+      {mesh:makeCartoonCharacter({shirt:0xc77851,skin:0xb67d56,hair:0x3b2416}),x:-11.4,z:4.52,direction:1},
+      {mesh:makeCartoonCharacter({shirt:0x7f8cbd,skin:0xf2c6a0,hair:0x7f4f24}),x:8.6,z:2.84,direction:-1}
+    ];
+    for (const walker of this.ambientPedestrians) { walker.mesh.scale.setScalar(.83); this.streetEnvironment.add(walker.mesh); }
+    this.ownerAvatar = makeCartoonCharacter({shirt:0xf6e9d4,apron:0x437b75,hat:true,skin:0xdca57c});
+    this.ownerAvatar.position.set(-3.5,.20,-.46);
+    this.streetEnvironment.add(this.ownerAvatar);
     this._buildVipInvestor();
     this.setQuality('medium');
     this._bindEvents();
@@ -272,10 +320,10 @@ export class SceneManager {
   }
 
   _setupLights() {
-    this.hemi = new THREE.HemisphereLight(0xfff9f0, 0x8f7558, 0.9);
+    this.hemi = new THREE.HemisphereLight(0xfff9f0, 0xa29c87, 1.03);
     this.scene.add(this.hemi);
 
-    this.sunLight = new THREE.DirectionalLight(0xfff2dc, 1.3);
+    this.sunLight = new THREE.DirectionalLight(0xfff2dc, 1.55);
     this.sunLight.position.set(12, 18, 12);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(1024, 1024);
@@ -736,7 +784,9 @@ export class SceneManager {
       g.add(led);
 
       // Recognizable machine details (portafilters, gauge, blender, oven glow, matcha bowl)
+      const beforeDetail = new Set(g.children);
       buildDetailedStationVisual(st, g);
+      const details = g.children.filter(child => !beforeDetail.has(child));
 
       // Completed product cup on counter
       const readyCup = makeTakeawayCup(0xfff8f0, st.accent);
@@ -763,7 +813,7 @@ export class SceneManager {
       g.add(hitBox);
       this.stationHitTargets.push(hitBox);
 
-      g.userData = { stationId: st.id, base, top, machine, trim, crown, led, readyCup, lockPad, bounce: 0 };
+      g.userData = { stationId: st.id, base, top, machine, trim, crown, led, readyCup, lockPad, details, bounce: 0 };
       this.scene.add(g);
       this.stationMeshes.set(st.id, g);
     });
@@ -793,36 +843,117 @@ export class SceneManager {
   }
 
   applyLocation(loc) {
-    this.scene.background.setHex(loc.skyColor);
-    this.scene.fog.color.setHex(loc.skyColor);
+    const street = loc.id === 'street_cart';
+    this.isStreet = street;
+    this.scene.background.setHex(street ? 0xe9e0cf : loc.skyColor);
+    this.scene.fog.color.setHex(street ? 0xe9e0cf : loc.skyColor);
     this.groundMat.color.setHex(loc.groundColor);
+    if (this.awningMat.map) this.awningMat.map.dispose();
     this.awningMat.map = createAwningTex(loc.awningA, loc.awningB);
     this.awningMat.needsUpdate = true;
-
+    this.legacyEnvironment.visible = !street;
+    this.streetEnvironment.visible = street;
+    this.streetStationGroup.visible = street;
+    for (const group of this.legacyStations.values()) group.visible = !street;
+    this.stationMeshes = street ? this.streetStations : this.legacyStations;
+    this.stationHitTargets = street ? this.streetHitTargets : this.legacyHitTargets;
+    this.streetCar = street ? this.cartCar : this.legacyCar;
     if (this.locationGroup) {
       this.scene.remove(this.locationGroup);
+      const resources = new Set();
+      this.locationGroup.traverse(obj => {
+        if (obj.geometry) resources.add(obj.geometry);
+        for (const mat of Array.isArray(obj.material) ? obj.material : [obj.material]) {
+          if (mat) { if (mat.map) resources.add(mat.map); resources.add(mat); }
+        }
+      });
+      resources.forEach(resource => resource.dispose());
+      this.locationGroup = null;
     }
-    this.locationGroup = buildLocationEnvironment(loc.id);
-    this.scene.add(this.locationGroup);
+    if (!street) {
+      this.locationGroup = buildLocationEnvironment(loc.id);
+      this.scene.add(this.locationGroup);
+    }
+    this.cameraCtrl.setStreetLayout(street);
   }
 
   syncStations(stationLevels, readyMap = {}) {
+    const espressoLevel=stationLevels.espresso||0;
+    if(this.kioskMilestones)for(const group of this.kioskMilestones)group.visible=espressoLevel>=group.userData.upgradeThreshold;
     STATIONS.forEach((st) => {
       const lvl = stationLevels[st.id] || 0;
       const g = this.stationMeshes.get(st.id);
       if (!g) return;
       const unlocked = lvl > 0;
-      g.userData.base.visible = unlocked;
-      g.userData.top.visible = unlocked;
+      g.userData.base.visible = unlocked || !!g.userData.street;
+      g.userData.top.visible = unlocked || !!g.userData.street;
+      if (g.userData.details) g.userData.details.forEach(detail => detail.visible = unlocked);
+      if (g.userData.tier2) g.userData.tier2.visible = unlocked && lvl >= 10;
       g.userData.machine.visible = unlocked;
-      g.userData.trim.visible = unlocked;
+      g.userData.trim.visible = unlocked && (!g.userData.street || lvl >= 5);
       g.userData.led.visible = unlocked;
       g.userData.lockPad.visible = !unlocked;
-      g.userData.crown.visible = unlocked && lvl >= 10;
+      g.userData.crown.visible = unlocked && lvl >= (g.userData.street ? 25 : 10);
       g.userData.readyCup.visible = unlocked && !!readyMap[st.id];
     });
   }
 
+  syncUpgrades(levels, changedId = null) {
+    if (!this.streetUpgradeGroups) return;
+    for (const [type,groups] of Object.entries(this.streetUpgradeGroups)) {
+      const level=levels[type]||0;
+      let newest=null;
+      for(const group of groups){
+        const was=group.visible;
+        group.visible=level>=group.userData.upgradeThreshold;
+        if(group.visible) newest=group;
+        if(this.isStreet && changedId===type && group.visible&&!was)this.animateConstruction(group,group.position.clone().add(new THREE.Vector3(0,.45,0)),true);
+      }
+      if(this.isStreet && changedId===type && newest && !this.constructionAnimations.has(newest)){
+        this.animateConstruction(newest,newest.position.clone().add(new THREE.Vector3(0,.45,0)),false);
+      }
+    }
+  }
+
+  upgradeStation(stationId, unlocked=false, previousLevel=0, nextLevel=0) {
+    if(this.isStreet && stationId==='espresso'){
+      for(const milestone of this.kioskMilestones){const threshold=milestone.userData.upgradeThreshold;if(previousLevel<threshold&&nextLevel>=threshold)this.animateConstruction(milestone,milestone.position.clone().add(new THREE.Vector3(0,.65,0)),true);}
+    }
+    const g=this.stationMeshes.get(stationId);
+    if(!g)return;
+    const target=g.userData.machine;
+    this.animateConstruction(target,g.position.clone().add(new THREE.Vector3(0,1.1,0)),unlocked);
+  }
+
+  animateConstruction(group,worldPos,reveal=false){
+    const existing=this.constructionAnimations.get(group);
+    const base=existing?.base||group.scale.clone();
+    if(existing?.scaffold){this.scene.remove(existing.scaffold);disposeCharacter(existing.scaffold);}
+    const animation={base,elapsed:0,reveal,scaffold:null};
+    this.constructionAnimations.set(group,animation);
+    if(reveal)group.scale.copy(base).multiplyScalar(.08);
+    if(this.quality==='low')return;
+    // A tiny temporary scaffold makes architectural upgrades feel built, not recoloured.
+    if(group.name.startsWith('kiosk_expansion_') && reveal){
+      const scaffold=new THREE.Group();scaffold.position.set(worldPos.x,.07,worldPos.z);
+      const material=new THREE.MeshStandardMaterial({color:0xc29656,roughness:.8});
+      const post=(w,h,d,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);scaffold.add(m);};
+      for(const x of [-.61,.61])for(const z of [-.64,.64])post(.055,1.38,.055,x,.69,z);
+      for(const y of [.32,1.20])for(const z of [-.64,.64])post(1.23,.055,.055,0,y,z);
+      for(const y of [.32,1.20])for(const x of [-.61,.61])post(.055,.055,1.33,x,y,0);
+      this.scene.add(scaffold);animation.scaffold=scaffold;
+    }
+    // A short ring and warm construction dust, never a delay or another transaction.
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(.48,.035,6,32),new THREE.MeshBasicMaterial({color:0xf3d09a,transparent:true,opacity:.85}));
+    ring.rotation.x=-Math.PI/2;ring.position.set(worldPos.x,.14,worldPos.z);
+    this.scene.add(ring);this.particles.push({mesh:ring,vx:0,vy:0,vz:0,life:0,maxLife:.70,grow:2.1});
+    for(let i=0;i<Math.min(10,this.maxParticles-this.particles.length);i++){
+      const angle=i*Math.PI*2/10;
+      const dust=new THREE.Mesh(new THREE.IcosahedronGeometry(.09+Math.random()*.07,0),new THREE.MeshBasicMaterial({color:0xf1dfbd,transparent:true,opacity:.77}));
+      dust.position.copy(worldPos);dust.position.y-=.25;this.scene.add(dust);
+      this.particles.push({mesh:dust,vx:Math.cos(angle)*1.2,vy:.6+Math.random()*.8,vz:Math.sin(angle)*1.2,life:0,maxLife:.63,grow:.75});
+    }
+  }
   pulseStation(stationId, withSteam = true) {
     const g = this.stationMeshes.get(stationId);
     if (!g) return;
@@ -846,7 +977,7 @@ export class SceneManager {
     return {
       x: (v.x * 0.5 + 0.5) * this.container.clientWidth,
       y: (-v.y * 0.5 + 0.5) * this.container.clientHeight,
-      visible: v.z < 1 && v.z > -1,
+      visible: v.z < 1 && v.z > -1 && Math.abs(v.x) <= 1.02 && Math.abs(v.y) <= 1.02,
     };
   }
 
@@ -930,6 +1061,23 @@ export class SceneManager {
       }
     });
 
+    for(const [group,a] of this.constructionAnimations){
+      a.elapsed+=dt;const t=Math.min(1,a.elapsed/.60);
+      const factor=a.reveal ? Math.min(1.12,.08+.92*(1-Math.pow(1-t,3))+Math.sin(t*Math.PI)*.12) : 1+Math.sin(t*Math.PI)*.15;
+      group.scale.copy(a.base).multiplyScalar(factor);
+      if(t>=1){group.scale.copy(a.base);if(a.scaffold){this.scene.remove(a.scaffold);disposeCharacter(a.scaffold);}this.constructionAnimations.delete(group);}
+    }
+    if (this.isStreet) {
+      this.ownerAvatar.userData.rightArm.rotation.x = Math.sin(this.clock * 2.6) * .22;
+      for (const walker of this.ambientPedestrians) {
+        walker.x += dt * walker.direction * .75;
+        if (walker.direction > 0 && walker.x > -7.2) walker.x = -11.6;
+        if (walker.direction < 0 && walker.x < 6.25) walker.x = 8.6;
+        walker.mesh.position.set(walker.x,.07,walker.z); walker.mesh.rotation.y = walker.direction * Math.PI / 2;
+        animateCharacter(walker.mesh,this.clock*6,true);
+      }
+    }
+
     // Subtle VIP investor bob
     if (this.vipGroup.visible) {
       this.vipGroup.position.y = 0.05 + Math.abs(Math.sin(this.clock * 3.2)) * 0.08;
@@ -938,9 +1086,10 @@ export class SceneManager {
     // Passing street vehicle loop
     if (this.streetCar) {
       this.streetCar.position.x += dt * 3.4;
-      this.streetCar.position.y = -0.05 + Math.sin(this.clock * 14) * 0.015;
-      if (this.streetCar.position.x > 16) {
-        this.streetCar.position.x = -16;
+      this.streetCar.position.y = (this.isStreet ? 0.06 : -0.05) + Math.sin(this.clock * 14) * 0.015;
+      const limit = this.isStreet ? 12.6 : 16;
+      if (this.streetCar.position.x > limit) {
+        this.streetCar.position.x = -limit;
       }
     }
 

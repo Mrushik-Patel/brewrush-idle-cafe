@@ -36,11 +36,11 @@ audio.configure(state.settings);
 let activeEmpireTab = 'properties';
 
 let activeTab = null;
+let lastSheetSignature = null;
 let bulkMode = '1';
 let toastTimer = null;
 let vipTimer = 26;
 let vipActive = false;
-let pendingOffline = 0;
 let adTimer = null;
 let adCancelFn = null;
 
@@ -123,6 +123,7 @@ const staffMgr = new StaffManager(sceneMgr);
 
 stationMgr.syncWithState(state);
 staffMgr.syncWithState(state);
+sceneMgr.syncUpgrades(state.upgrades);
 
 function gainCash(amount, screenPos, labelPrefix = '+$') {
   state.cash += amount;
@@ -301,10 +302,30 @@ function renderHud() {
   renderObjectiveBanner();
 }
 
+function sheetSignature() {
+  // Keep row controls stable while cash/HUD update. Rebuild only when the
+  // current tab's prices, levels, or affordability actually change.
+  const canAfford = cost => state.cash >= cost;
+  let data = [];
+  if (activeTab === 'stations') data = STATIONS.map(st => {
+    const lvl = state.stations[st.id] || 0;
+    const bulk = economy.getBulkUpgrade(st,lvl,bulkMode,state.cash);
+    return [lvl,bulk.count,bulk.cost,canAfford(bulk.cost),economy.getStationPrice(st,state),economy.getStationPrepTime(st,state)];
+  });
+  if (activeTab === 'staff') data = STAFF_DEFS.map(d=>[state.staff[d.id]||0,canAfford(economy.getStaffCost(d,state.staff[d.id]||0))]);
+  if (activeTab === 'upgrades') data = UPGRADE_DEFS.map(d=>[state.upgrades[d.id]||0,canAfford(economy.getUpgradeCost(d,state.upgrades[d.id]||0))]);
+  if (activeTab === 'cities') data = [state.locationIndex,...LOCATIONS.map(loc=>canAfford(loc.unlockCost))];
+  if (activeTab === 'shop') data = [state.gems,state.noAds];
+  return JSON.stringify([activeTab,bulkMode,data]);
+}
+
 function renderSheetContent() {
   const wrap = document.getElementById('sheet-content');
   const bulkEl = document.getElementById('bulk-toggle');
   if (!activeTab) return;
+  const signature = sheetSignature();
+  if (signature === lastSheetSignature) return;
+  lastSheetSignature = signature;
 
   bulkEl.classList.toggle('hidden', activeTab !== 'stations');
   document.getElementById('sheet-title').textContent = activeTab.charAt(0).toUpperCase() + activeTab.slice(1);
@@ -347,6 +368,8 @@ function renderSheetContent() {
           advanceTutorialIfNeeded('upgrade');
         }
         stationMgr.syncWithState(state);
+        sceneMgr.upgradeStation(st.id,bulk.isUnlock,lvl,lvl+bulk.count);
+        if(!bulk.isUnlock)showToast(`${st.name} · Level ${lvl+bulk.count}!`);
         saveMgr.save(state);
         renderAll();
       };
@@ -376,7 +399,7 @@ function renderSheetContent() {
         state.cash -= cost;
         state.staff[def.id] = lvl + 1;
         audio.playUnlock();
-        staffMgr.syncWithState(state);
+        staffMgr.syncWithState(state,def.id);
         if (def.id === 'barista') {
           showToast('🤖 Automated brewing active!');
           advanceTutorialIfNeeded('barista');
@@ -398,7 +421,7 @@ function renderSheetContent() {
           <div class="row-icon">${def.emoji}</div>
           <div class="row-info">
             <h4>${def.name} (${lvl}/${def.maxLevel})</h4>
-            <p>${def.desc}</p>
+            <p>${def.desc}${sceneMgr.isStreet ? (def.id==='seating'?' · Builds patio furniture':def.id==='decor'?' · Adds landscaping':def.id==='beans'?' · Stock shelf upgrades':' · Boiler equipment upgrades') : ''}</p>
           </div>
         </div>
         <button class="btn btn-sage" ${!isMax && state.cash >= cost ? '' : 'disabled'}>
@@ -411,6 +434,8 @@ function renderSheetContent() {
         state.upgrades[def.id] = lvl + 1;
         audio.playUpgrade();
         stationMgr.syncWithState(state);
+        sceneMgr.syncUpgrades(state.upgrades,def.id);
+        showToast(`${def.name} · Level ${lvl+1} completed!`);
         saveMgr.save(state);
         renderAll();
       };
@@ -452,9 +477,12 @@ function renderSheetContent() {
           state.cash = 50;
           state.stations = { espresso: 1, iced_latte: 0, croissant: 0, matcha: 0, frappe: 0, desserts: 0 };
           state.staff = { barista: 0, waiter: 0, cashier: 0, manager: 0 };
+          customerMgr.clear();
+          stationMgr.resetRuntime();
           sceneMgr.applyLocation(loc);
           stationMgr.syncWithState(state);
           staffMgr.syncWithState(state);
+          sceneMgr.syncUpgrades(state.upgrades);
           audio.playUnlock();
           showToast(`${loc.icon} Moved to ${loc.name}!`);
           saveMgr.save(state);
@@ -491,6 +519,7 @@ function renderSheetContent() {
 }
 
 function renderAll() {
+  sceneMgr.cameraCtrl.setPanelOpen(!!activeTab);
   renderHud();
   if (activeTab) renderSheetContent();
 }
@@ -513,7 +542,7 @@ function syncOverlays() {
     el.classList.toggle('waiting', ov.waiting);
     el.style.left = `${ov.x}px`;
     el.style.top = `${ov.y}px`;
-    el.textContent = ov.emoji;
+    if (el.textContent !== ov.emoji) el.textContent = ov.emoji;
   }
   for (const [id, el] of orderEls.entries()) {
     if (!seenCust.has(id)) {
@@ -528,7 +557,8 @@ function syncOverlays() {
     seenSt.add(ov.id);
     let el = stationBarEls.get(ov.id);
     if (!el) {
-      el = document.createElement('div');
+      el = document.createElement('button');
+      el.type = 'button';
       el.className = 'station-bar';
       el.onclick = () => handleStationTap(ov.id);
       overlayLayer.appendChild(el);
@@ -536,13 +566,15 @@ function syncOverlays() {
     }
     el.style.left = `${ov.x}px`;
     el.style.top = `${ov.y}px`;
-    if (ov.state === 'ready') {
-      el.classList.add('ready');
-      el.innerHTML = `${ov.emoji} SERVE`;
-    } else {
-      el.classList.remove('ready');
-      el.innerHTML = `<div class="station-bar-track"><div class="station-bar-fill" style="width:${Math.floor(ov.progress * 100)}%"></div></div>`;
+    if (el.dataset.state !== ov.state) {
+      el.dataset.state = ov.state;
+      const ready = ov.state === 'ready';
+      el.classList.toggle('ready', ready);
+      el.setAttribute('aria-label',ready ? 'Serve order' : 'Speed up preparation');
+      el.innerHTML = ready ? `${ov.emoji} SERVE` : '<span class="station-bar-track"><span class="station-bar-fill"></span></span>';
     }
+    const fill = el.querySelector('.station-bar-fill');
+    if (fill) fill.style.width = `${Math.floor(ov.progress*100)}%`;
   }
   for (const [id, el] of stationBarEls.entries()) {
     if (!seenSt.has(id)) {
@@ -561,11 +593,15 @@ document.querySelectorAll('.nav-btn').forEach((btn) => {
     const sheet = document.getElementById('bottom-sheet');
     if (activeTab === tab) {
       activeTab = null;
+      lastSheetSignature = null;
+      sceneMgr.cameraCtrl.setPanelOpen(false);
       sheet.classList.add('hidden');
       btn.classList.remove('active');
       return;
     }
     activeTab = tab;
+    lastSheetSignature = null;
+    sceneMgr.cameraCtrl.setPanelOpen(true);
     document.querySelectorAll('.nav-btn').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     sheet.classList.remove('hidden');
@@ -575,6 +611,8 @@ document.querySelectorAll('.nav-btn').forEach((btn) => {
 
 document.getElementById('sheet-close').addEventListener('click', () => {
   activeTab = null;
+  lastSheetSignature = null;
+  sceneMgr.cameraCtrl.setPanelOpen(false);
   document.getElementById('bottom-sheet').classList.add('hidden');
   document.querySelectorAll('.nav-btn').forEach((b) => b.classList.remove('active'));
 });
@@ -661,32 +699,33 @@ document.getElementById('btn-daily-claim').addEventListener('click', () => {
 
 // Offline Earnings
 function checkOffline() {
-  const res = economy.calculateOfflineEarnings(state);
-  if (!res.eligible) return;
-  pendingOffline = res.amount;
-  document.getElementById('offline-time').textContent = formatDuration(res.elapsedSec);
-  document.getElementById('offline-amount').textContent = `+$${formatMoney(pendingOffline)}`;
+  if (!state.pendingOfflineReward) {
+    const res = economy.calculateOfflineEarnings(state);
+    state = saveMgr.stageOfflineReward(state, res);
+  }
+  const pending = state.pendingOfflineReward;
+  if (!pending) return;
+  document.getElementById('offline-time').textContent = formatDuration(pending.elapsedSec);
+  document.getElementById('offline-amount').textContent = `+$${formatMoney(pending.amount)}`;
   document.getElementById('modal-offline').classList.remove('hidden');
 }
-document.getElementById('btn-offline-1x').addEventListener('click', () => {
-  state.cash += pendingOffline;
-  pendingOffline = 0;
+function collectOffline(multiplier) {
+  const next = saveMgr.claimOfflineReward(state, multiplier);
+  if (!next) {
+    if (state.pendingOfflineReward) showToast('Could not save. Try collecting again.');
+    return;
+  }
+  state = next;
   document.getElementById('modal-offline').classList.add('hidden');
-  audio.playCash();
-  saveMgr.save(state);
+  if (multiplier === 2) { audio.playUnlock(); showToast('Claimed 2× Offline Earnings!'); }
+  else audio.playCash();
   renderAll();
-});
+}
+document.getElementById('btn-offline-1x').addEventListener('click', () => collectOffline(1));
 document.getElementById('btn-offline-2x').addEventListener('click', () => {
+  if (!state.pendingOfflineReward) return;
   adService.showRewarded('Double Offline Earnings', {
-    onReward: () => {
-      state.cash += pendingOffline * 2;
-      pendingOffline = 0;
-      document.getElementById('modal-offline').classList.add('hidden');
-      audio.playUnlock();
-      showToast('Claimed 2× Offline Earnings!');
-      saveMgr.save(state);
-      renderAll();
-    },
+    onReward: () => collectOffline(2),
   });
 });
 
@@ -719,10 +758,14 @@ document.querySelectorAll('.seg-btn').forEach((b) => {
   };
 });
 document.getElementById('btn-reset-save').addEventListener('click', () => {
+  if (!window.confirm('Reset all café progress on this device? This cannot be undone.')) return;
   state = saveMgr.reset();
+  customerMgr.clear();
+  stationMgr.resetRuntime();
   sceneMgr.applyLocation(economy.getLocation(state));
   stationMgr.syncWithState(state);
   staffMgr.syncWithState(state);
+  sceneMgr.syncUpgrades(state.upgrades);
   document.getElementById('modal-settings').classList.add('hidden');
   showToast('Progress reset');
   renderAll();
@@ -952,6 +995,7 @@ document.addEventListener('visibilitychange', () => {
     notifications.scheduleForBackground(state.settings);
   } else {
     notifications.cancelAll();
+    checkOffline();
   }
 });
 

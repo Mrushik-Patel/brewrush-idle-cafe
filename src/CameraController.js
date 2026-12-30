@@ -9,6 +9,8 @@ export class CameraController {
 
     this.baseFrustum = this.aspect < 0.8 ? 16.5 : 12.0;
     this.zoom = 1.0;
+    this.streetLayout = false;
+    this.panelOpen = false;
     this.minZoom = 0.72;
     this.maxZoom = 1.65;
 
@@ -40,8 +42,9 @@ export class CameraController {
   _applyFrustum() {
     const h = this.baseFrustum / this.zoom;
     const w = h * this.aspect;
-    this.camera.left = -w / 2;
-    this.camera.right = w / 2;
+    const shift = this.panelOpen && this.aspect > 1.1 ? w * 0.11 : 0;
+    this.camera.left = -w / 2 + shift;
+    this.camera.right = w / 2 + shift;
     this.camera.top = h / 2;
     this.camera.bottom = -h / 2;
     this.camera.updateProjectionMatrix();
@@ -59,7 +62,22 @@ export class CameraController {
 
   resize(width, height) {
     this.aspect = Math.max(0.4, width / Math.max(1, height));
-    this.baseFrustum = this.aspect < 0.8 ? 13.6 : 9.4;
+    this.baseFrustum = this.streetLayout ? Math.max(11.0, 23.2 / this.aspect) : (this.aspect < 0.8 ? 13.6 : 9.4);
+    this._applyFrustum();
+  }
+
+  setStreetLayout(active) {
+    this.streetLayout = active;
+    this.offset.set(11.5, active ? 14.4 : 13, 12.5);
+    this.resize(this.domElement.clientWidth, this.domElement.clientHeight);
+    this.reset();
+    this.target.copy(this.desiredTarget);
+    this._updateCameraPos();
+  }
+
+  setPanelOpen(open) {
+    if (this.panelOpen === open) return;
+    this.panelOpen = open;
     this._applyFrustum();
   }
 
@@ -71,7 +89,7 @@ export class CameraController {
   }
 
   reset() {
-    this.desiredTarget.set(0, 0.5, 0.2);
+    this.desiredTarget.set(0, this.streetLayout ? 0.85 : 0.5, this.streetLayout ? -0.55 : 0.2);
     this.zoom = 1.0;
     this._applyFrustum();
   }

@@ -1,6 +1,16 @@
 import { SAVE_VERSION } from './config.js';
 
 const SAVE_KEY = 'brewrush_idle_cafe_save';
+const BACKUP_KEY = SAVE_KEY + '_previous';
+
+function readSave(key) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const value = JSON.parse(raw);
+    return value && typeof value === 'object' && !Array.isArray(value) ? { raw, value } : null;
+  } catch { return null; }
+}
 
 export function createDefaultState() {
   return {
@@ -47,6 +57,7 @@ export function createDefaultState() {
       lastClaimDay: '',
     },
     noAds: false,
+    pendingOfflineReward: null,
     settings: {
       sfx: true,
       music: true,
@@ -59,16 +70,14 @@ export function createDefaultState() {
   };
 }
 
+function validPendingReward(reward) {
+  return !!reward && typeof reward.id === 'string' && Number.isFinite(reward.amount) && reward.amount > 0 && Number.isFinite(reward.elapsedSec) && reward.elapsedSec >= 0;
+}
+
 export class SaveManager {
   load() {
-    try {
-      const raw = localStorage.getItem(SAVE_KEY);
-      if (!raw) return createDefaultState();
-      const parsed = JSON.parse(raw);
-      return this.migrate(parsed);
-    } catch {
-      return createDefaultState();
-    }
+    const saved = readSave(SAVE_KEY) || readSave(BACKUP_KEY);
+    return saved ? this.migrate(saved.value) : createDefaultState();
   }
 
   migrate(data) {
@@ -94,23 +103,47 @@ export class SaveManager {
         totalWholesaleEarned: Number.isFinite(data.empire?.totalWholesaleEarned) ? data.empire.totalWholesaleEarned : 0,
       },
       claimedMissions: Array.isArray(data.claimedMissions) ? data.claimedMissions : [],
+      pendingOfflineReward: validPendingReward(data.pendingOfflineReward) ? data.pendingOfflineReward : null,
       lastSaveTs: Number.isFinite(data.lastSaveTs) ? data.lastSaveTs : Date.now(),
     };
   }
 
   save(state) {
-    state.lastSaveTs = Date.now();
+    const now = Date.now();
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+      const previous = readSave(SAVE_KEY);
+      const serialized = JSON.stringify({ ...state, lastSaveTs: now });
+      // Preserve the last readable version before replacing the current snapshot.
+      // If the backup cannot be written, leave the current save untouched.
+      if (previous) localStorage.setItem(BACKUP_KEY, previous.raw);
+      localStorage.setItem(SAVE_KEY, serialized);
+      state.lastSaveTs = now;
       return true;
     } catch {
       return false;
     }
   }
 
+  stageOfflineReward(state, result) {
+    if (validPendingReward(state.pendingOfflineReward)) return state;
+    if (!result.eligible || !Number.isFinite(result.amount) || result.amount <= 0) return state;
+    const next = { ...state, pendingOfflineReward: { id: 'offline:' + state.lastSaveTs, amount: result.amount, elapsedSec: result.elapsedSec } };
+    return this.save(next) ? next : state;
+  }
+
+  claimOfflineReward(state, multiplier = 1) {
+    const reward = state.pendingOfflineReward;
+    if (!validPendingReward(reward) || ![1, 2].includes(multiplier)) return null;
+    const cash = state.cash + reward.amount * multiplier;
+    if (!Number.isFinite(cash)) return null;
+    const next = { ...state, cash, pendingOfflineReward: null };
+    return this.save(next) ? next : null;
+  }
+
   reset() {
     try {
       localStorage.removeItem(SAVE_KEY);
+      localStorage.removeItem(BACKUP_KEY);
     } catch {
       // ignore
     }

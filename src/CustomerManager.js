@@ -1,5 +1,5 @@
 import { STATIONS } from './config.js';
-import { makeCartoonCharacter } from './SceneManager.js';
+import { makeCartoonCharacter, animateCharacter, disposeCharacter } from './SceneManager.js';
 
 const SHIRTS = [0xd97248, 0x5f8d65, 0xe9c46a, 0x457b9d, 0x9c5a6c, 0xf4a261, 0x2a9d8f];
 const SKINS = [0xf2c6a0, 0xdca57c, 0xb67d56, 0xf5d5bc];
@@ -15,10 +15,16 @@ export class CustomerManager {
     this.nextId = 1;
   }
 
+  clear() {
+    for(const c of this.customers){ this.sceneMgr.scene.remove(c.mesh); disposeCharacter(c.mesh); }
+    this.customers.length=0; this.spawnTimer=1;
+  }
+
   _queueSlot(index) {
-    const col = index % 5;
-    const row = Math.floor(index / 5);
-    return { x: -2.4 + col * 1.15, z: 1.9 + row * 1.05 };
+    const cols = this.sceneMgr.isStreet ? 6 : 5;
+    const col = index % cols;
+    const row = Math.floor(index / cols);
+    return this.sceneMgr.isStreet ? {x:-2.9+col*1.16,z:1.83+row*.94} : { x: -2.4 + col * 1.15, z: 1.9 + row * 1.05 };
   }
 
   _pickUnlockedStation(gameState) {
@@ -99,6 +105,7 @@ export class CustomerManager {
     for (let i = this.customers.length - 1; i >= 0; i--) {
       const c = this.customers[i];
       c.phase += dt * 5.2;
+      animateCharacter(c.mesh,c.phase,c.state === 'walking_to_queue' || c.state === 'leaving');
 
       if (c.state === 'walking_to_queue') {
         const slot = this._queueSlot(c.queueIndex);
@@ -117,8 +124,8 @@ export class CustomerManager {
         c.mesh.position.y = 0.05 + Math.abs(Math.sin(c.phase)) * 0.06;
       } else if (c.state === 'queued' || c.state === 'waiting') {
         const slot = this._queueSlot(c.queueIndex);
-        c.mesh.position.x += (slot.x - c.mesh.position.x) * Math.min(1, dt * 6);
-        c.mesh.position.z += (slot.z - c.mesh.position.z) * Math.min(1, dt * 6);
+        c.mesh.position.x = Math.abs(slot.x-c.mesh.position.x)<.025 ? slot.x : c.mesh.position.x+(slot.x-c.mesh.position.x)*Math.min(1,dt*6);
+        c.mesh.position.z = Math.abs(slot.z-c.mesh.position.z)<.025 ? slot.z : c.mesh.position.z+(slot.z-c.mesh.position.z)*Math.min(1,dt*6);
         c.mesh.position.y = 0.05 + Math.sin(c.phase * 0.5) * 0.025;
 
         // If baristas are hired, automatically start idle station for queued customer
@@ -139,6 +146,7 @@ export class CustomerManager {
         c.mesh.position.y = 0.05 + Math.abs(Math.sin(c.phase)) * 0.06;
         if (c.mesh.position.x > 9.2) {
           this.sceneMgr.scene.remove(c.mesh);
+          disposeCharacter(c.mesh);
           this.customers.splice(i, 1);
         }
       }
@@ -150,7 +158,8 @@ export class CustomerManager {
     for (const c of this.customers) {
       if (c.state === 'queued' || c.state === 'waiting') {
         const pos = c.mesh.position.clone();
-        pos.y += 1.65;
+        // Hold interaction bubbles steady while characters bounce in place.
+        pos.y = 1.70;
         const screen = this.sceneMgr.projectToScreen(pos);
         if (screen.visible) {
           out.push({

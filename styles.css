@@ -441,3 +441,67 @@ html, body {
   font-size: 0.78rem;
   font-weight: 600;
 }
+
+/* P1: keep management controls stable and comfortably tappable in landscape. */
+.station-bar { border: none; min-width: 52px; min-height: 26px; justify-content: center; }
+.station-bar-track, .station-bar-fill { display:block; }
+@media (orientation: landscape) {
+  .circle-btn:not(.sm-btn) { width:44px; height:44px; }
+  .nav-btn { min-height:48px; justify-content:center; }
+  .row-card > .btn { min-height:42px; }
+  .sheet-header .sm-btn { width:36px; height:36px; }
+  .modal-card { max-height: calc(100dvh - 32px); overflow-y:auto; }
+}
+
+/* BrewRush premium café controls: tactile enamel, warm brass edges, cream paper. */
+:root {
+  --cream:#fff7e9; --latte:#efe0c7; --espresso:#3f2d23; --muted:#735b4b;
+  --sage:#628c75; --sage-dark:#346653; --amber:#c87342; --amber-dark:#92502b;
+  --shadow:0 5px 0 rgba(79,51,33,.10),0 9px 22px rgba(55,35,24,.19);
+}
+.pill,.circle-btn {
+  border:1px solid #e1c69e;
+  background:linear-gradient(180deg,#fffdf7 0%,#f4e3c9 100%);
+  box-shadow:0 2px 0 #bfa17e,0 5px 14px #47362726,inset 0 1px 0 white;
+}
+.btn {
+  min-height:42px;
+  border:1px solid transparent;
+  border-radius:12px;
+  padding:8px 14px;
+  font-weight:700;
+  letter-spacing:.015em;
+  box-shadow:0 3px 0 var(--button-edge,#7f523a),0 5px 10px #48312625,inset 0 1px 0 #ffffff70;
+  transition:transform .12s ease,box-shadow .12s ease,filter .12s ease;
+}
+.btn-sage {--button-edge:#315a49;background:linear-gradient(180deg,#87aa8d,#5b886f);color:#fffdf6;border-color:#6a947a;text-shadow:0 1px 1px #3157487a}
+.btn-amber {--button-edge:#8f4d27;background:linear-gradient(180deg,#f3b36e,#c9713c);color:#382114;border-color:#ce8c53;text-shadow:0 1px 0 #ffe2b760}
+.btn-gem {--button-edge:#1f6970;background:linear-gradient(180deg,#7cc9c5,#318e93);color:#fffdf5;border-color:#4aa1a0}
+.btn-cream {--button-edge:#bca082;background:linear-gradient(180deg,#fffdf7,#ecdbbe);color:#503629;border-color:#d4b78b}
+.btn-danger {--button-edge:#8e3c32;background:linear-gradient(180deg,#df8c72,#b95548);color:white;border-color:#bd6b56}
+.btn:active:not(:disabled),.circle-btn:active,.nav-btn:active,.boost-fab:active {transform:translateY(2px) scale(.98);box-shadow:0 1px 0 var(--button-edge,#a98c66),inset 0 1px 2px #52382622}
+.btn:disabled {background:linear-gradient(180deg,#eee6d8,#ddd1bf)!important;color:#8c7c6b!important;box-shadow:none;border-color:#ded1bd}
+#bottom-nav {background:linear-gradient(180deg,#fff9ecf8,#eee0c7f8);border:1px solid #e0c29a;border-radius:18px;padding:6px;gap:5px;box-shadow:0 4px 0 #bda38a,0 8px 22px #49322233}
+.nav-btn {background:linear-gradient(180deg,#fffdf5,#f1e5cf);border:1px solid #e5d5ba;box-shadow:0 2px 0 #c8b499,inset 0 1px 0 #fff;min-height:48px;color:#5e4839}
+.nav-btn.active {background:linear-gradient(180deg,#638573,#375e50);border-color:#456a58;color:#fff8e9;box-shadow:0 2px 0 #2b4b40,inset 0 1px 0 #ffffff28}
+.nav-btn small {font-size:.72rem;font-weight:700}
+.boost-fab {color:#3f2c1e;background:linear-gradient(180deg,#f9d18a,#d89c51);border:1px solid #fae6bf;box-shadow:0 3px 0 #986e3c,0 6px 13px #4a311c33;min-height:42px}
+.bottom-sheet,.modal-card {background:linear-gradient(160deg,#fff9ef,#f3e5cf);border:1px solid #e3cda8;border-radius:20px}
+.row-card {background:linear-gradient(180deg,#fffdf6,#fbf3e4);border:1px solid #e9d7bb;box-shadow:0 2px 0 #e6d5b8;border-radius:12px;min-height:64px}
+.row-icon {background:linear-gradient(180deg,#f8e7c8,#e7cfa4);border:1px solid #e1c298;box-shadow:inset 0 1px 0 #fff5e0}
+.sheet-header h2,.modal-card h2 {font-family:var(--font-display);font-weight:700;letter-spacing:.015em}
+.objective-banner {background:linear-gradient(180deg,#4f3a2ef2,#3c2c23f2);border:1px solid #e9c58750;box-shadow:0 2px 7px #3c241b33}
+.order-bubble {border-color:#deb478;border-width:1px;background:#fff9eb;box-shadow:0 2px 0 #b58a55,0 4px 8px #38281e22;min-width:34px;min-height:29px;justify-content:center}
+.order-bubble.waiting {border-color:#86ae90}
+.bulk-toggle,.seg-group,.empire-tabs {background:#e6d5b8;border:1px solid #dfc4a0}
+.bulk-btn.active,.seg-btn.active,.emp-tab.active {background:linear-gradient(180deg,#82634c,#4d372b);box-shadow:inset 0 1px 0 #ffffff30}
+@media (orientation:landscape) and (max-height:430px){
+  #hud-top {top:5px;left:6px;right:6px}
+  .pill{padding:4px 8px;gap:5px}
+  .circle-btn:not(.sm-btn){width:38px;height:38px}
+  .objective-banner{top:48px;font-size:.72rem;max-width:65vw}
+  #bottom-nav{bottom:5px;min-width:300px;max-width:62vw}
+  .nav-btn{min-height:44px;padding:4px 2px}
+  .bottom-sheet{bottom:62px;max-height:calc(100dvh - 124px);padding:8px;width:min(305px,44vw)}
+  #boost-fab-wrap{bottom:7px;right:6px}
+}
