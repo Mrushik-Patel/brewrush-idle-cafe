@@ -9,3 +9,5 @@
 - [ ] P4: live simulation rivals, pricing/reputation, inventory/suppliers, marketing, research, events and actionable analytics; test effects.
 - [ ] P5: actual 3D real-estate/production districts now represent owned buildings and upgrades; gated property/investor/factory purchases. Continue correctly gate/validate current fictional property/equity/factories and integrate future franchises, acquisitions, logistics, delivery, HQ, expansion and seasons; all virtual currency only.
 - [ ] P6: Android wrapper/manifest/landscape, native lifecycle, notification permission and scheduling, real SDK test ads/billing verification, meaningful shop entitlements, privacy/disclosures, performance/accessibility, regression and signed packaging. No publication without explicit approval.
+
+- Realism acceptance gate remains open: vary skinned person proportions/wardrobes with distinct licensed source models; improve per-city interiors, vehicle/vegetation geometry and natural lighting further; profile real Android GPU memory, frame pacing and thermal load. Current CC0 asset and PBR pass is not a claim of full photorealism.

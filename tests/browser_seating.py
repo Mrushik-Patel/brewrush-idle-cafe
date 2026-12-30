@@ -20,10 +20,10 @@ def serve(p):
  p.locator('.station-bar.ready').first.click(timeout=30000)
 def verify_seat(p,label):
  before=p.evaluate('window.__qaState().totalServed');serve(p)
- p.wait_for_function('window.__qaCustomers.customers.some(c=>c.state==="seated")',timeout=90000)
- seated=p.evaluate('''()=>{const c=window.__qaCustomers.customers.find(c=>c.state==="seated");return {id:c.id,seat:c.seat,hip:c.mesh.position.y+.77,position:c.mesh.position.toArray(),leg:c.mesh.userData.legs[0].rotation.x,knee:c.mesh.userData.legs[0].userData.knee.rotation.x,cup:c.mesh.userData.cup.visible,served:window.__qaState().totalServed,occupied:window.__qaCustomers.seats.bySeat.size}}''')
+ p.wait_for_function('window.__qaCustomers.customers.some(c=>c.state==="seated"&&c.mesh.userData.skinned)',timeout=90000)
+ seated=p.evaluate('''()=>{const c=window.__qaCustomers.customers.find(c=>c.state==="seated");const rig=c.mesh.userData.skinned; const actual=rig.visual.getObjectByName('pelvis').getWorldPosition(c.mesh.position.clone());return {id:c.id,seat:c.seat,actualHip:actual.y,hip:c.mesh.position.y+.77,position:c.mesh.position.toArray(),leg:c.mesh.userData.legs[0].rotation.x,knee:c.mesh.userData.legs[0].userData.knee.rotation.x,cup:c.mesh.userData.cup.visible,served:window.__qaState().totalServed,occupied:window.__qaCustomers.seats.bySeat.size}}''')
  print(label,'SEATED',seated,flush=True)
- assert abs(seated['hip']-seated['seat']['y'])<.025 and seated['leg']<-1.5 and seated['knee']>1.5 and seated['cup']
+ assert abs(seated['actualHip']-seated['seat']['y'])<.035 and abs(seated['hip']-seated['seat']['y'])<.025 and seated['leg']<-1.5 and seated['knee']>1.5 and seated['cup']
  assert seated['served']==before+1 and seated['occupied']==1
  shot(p,label)
  p.wait_for_function('id=>!window.__qaCustomers.seats.byCustomer.has(id)',arg=seated['id'],timeout=90000)

@@ -148,5 +148,47 @@
     "sha256": "d140d10e58382312362f0f55fe0709db025023ec50a84a690ff4d342dddcc533",
     "bytes": 783556,
     "modifications": "Selected named original door, window and trim modules; buffer views repacked and atlas textures downsampled to 512px. Original geometry and UVs preserved."
+  },
+  {
+    "asset": "street_lamp_01",
+    "author": "Josh Dean",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/street_lamp_01",
+    "original_gltf": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/street_lamp_01/street_lamp_01_1k.gltf",
+    "original_md5": "d29d1fc30bbdad99a58371754f144e65",
+    "dependencies": {
+      "textures/street_lamp_01_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/street_lamp_01/street_lamp_01_arm_1k.jpg",
+        "md5": "63d980174db10cf22a1b175743c465c9"
+      },
+      "textures/street_lamp_01_diff_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/street_lamp_01/street_lamp_01_diff_1k.jpg",
+        "md5": "82efb7531a25cda3ef8af2aff8ecccf7"
+      },
+      "textures/street_lamp_01_nor_gl_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/street_lamp_01/street_lamp_01_nor_gl_1k.jpg",
+        "md5": "c27d8102c7e851a8f0f654bb959b9d67"
+      },
+      "street_lamp_01.bin": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/street_lamp_01/street_lamp_01.bin",
+        "md5": "324bc6295e3962322514ddcfc7037b23"
+      }
+    },
+    "filename": "street-lamp.glb",
+    "sha256": "2925fa8ddf0d472079fffb9cc3f8506231d85354d6e9e3cdfcfb847b2ffc1de3",
+    "bytes": 879720,
+    "modifications": "1K glTF packaged to GLB, 512px JPEG maps, native authored geometry."
+  },
+  {
+    "asset": "suited.glb",
+    "author": "vsim contributors, MakeHuman / MPFB 2",
+    "license": "MakeHuman output and skin/clothing CC0; vsim animation work MIT; walk CMU Graphics Lab Motion Capture Database (free for all uses, subject 07 trial 01)",
+    "source": "https://github.com/kunalkushwaha/vsim/blob/main/packages/assets/library/CREDITS.md",
+    "original": "https://raw.githubusercontent.com/kunalkushwaha/vsim/main/packages/assets/library/suited.glb",
+    "original_sha256": "1ca02308c5062b7545f2ed0fd932fcd416e49816ff37a86ce6d4880467cd082f",
+    "filename": "pedestrian.glb",
+    "sha256": "c24d3a0d684ffbf44cddb5e55ab078aa6d1e0e976fc59ac38fc7592df7f96c73",
+    "bytes": 1598944,
+    "modifications": "Blender 4.3 decimation 31% retaining skin weights, five 512px JPEG textures, opaque materials, original skeleton and animations. 11001 triangles per person."
   }
 ]

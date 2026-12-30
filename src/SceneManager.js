@@ -5,8 +5,9 @@ import { buildLocationEnvironment, buildDetailedStationVisual } from './Location
 import { buildStreetCartScene, buildStreetStation, finishDetailedStation } from './StreetCartScene.js';
 import { buildDetailedLocation } from './DetailedLocations.js';
 import { buildEmpireDistrict } from './EmpireDistrict.js';
-import { makeOutdoorReflection, loadPhotographicSky } from './StreetMaterials.js';
+import { makeOutdoorReflection, loadPhotographicSky, loadUrbanProbe } from './StreetMaterials.js';
 import { makeStreetCharacter } from './StreetCharacter.js';
+import { attachSkinnedGuest, advanceSkinnedGuest, seatSkinnedGuest, refreshSkinnedWorkPose } from './SkinnedGuest.js';
 
 function createTileTex(a, b, grid = 4) {
   const c = document.createElement('canvas');
@@ -226,12 +227,15 @@ export function makeCartoonCharacter({
 }
 
 export function disposeCharacter(mesh) {
+  mesh.userData.characterDisposed=true;
+  const rig=mesh.userData.skinned;if(rig){rig.mixer.stopAllAction();rig.mixer.uncacheRoot(rig.visual);}
+  const skeletons=new Set();
   const resources = new Set();
-  mesh.traverse(obj => { if(obj.geometry)resources.add(obj.geometry);if(obj.material)resources.add(obj.material); });
-  resources.forEach(r => r.dispose());
+  mesh.traverse(obj => { if(obj.skeleton)skeletons.add(obj.skeleton);if(obj.geometry&&!obj.geometry.userData.sharedModel)resources.add(obj.geometry);for(const m of Array.isArray(obj.material)?obj.material:[obj.material])if(m&&!m.userData.sharedStreetAsset)resources.add(m); });
+  skeletons.forEach(s=>s.dispose());resources.forEach(r => r.dispose());
 }
 
-export function makeRealisticCharacter(options) { return makeStreetCharacter(options,makeTakeawayCup); }
+export function makeRealisticCharacter(options) { const g=makeStreetCharacter(options,makeTakeawayCup); attachSkinnedGuest(g,options);return g; }
 
 export function animateCharacter(mesh,phase,walking) {
   const swing = walking ? Math.sin(phase)*.46 : 0;
@@ -242,6 +246,7 @@ export function animateCharacter(mesh,phase,walking) {
   leftArm.rotation.x = -swing; rightArm.rotation.x = swing;
   if(leftArm.userData.elbow)leftArm.userData.elbow.rotation.x=0;
   if(rightArm.userData.elbow){rightArm.userData.elbow.rotation.x=0;mesh.userData.cup.rotation.x=-swing;}
+  advanceSkinnedGuest(mesh,phase,walking);
 }
 export function poseSeatedCharacter(mesh,amount=1,sip=0){
   const {legs,leftArm,rightArm,cup}=mesh.userData;
@@ -258,6 +263,7 @@ export function poseSeatedCharacter(mesh,amount=1,sip=0){
     rightArm.userData.elbow.rotation.x=(-.95-.65*sip)*t;
     if(cup)cup.rotation.x=-(rightArm.rotation.x+rightArm.userData.elbow.rotation.x)+sip*.22;
   }
+  seatSkinnedGuest(mesh,t,sip);
 }
 
 
@@ -293,8 +299,10 @@ export class SceneManager {
     this.streetSky=loadPhotographicSky((probe,sky)=>{
       if(this.streetReflection)this.streetReflection.dispose();
       this.streetReflection=probe;this.streetSky=sky;
-      if(this.usesDetailedWorld){this.scene.environment=probe;this.scene.background=sky;if(this.districtScene){this.districtScene.environment=probe;this.districtScene.background=sky;}}
+      if(this.usesDetailedWorld){this.scene.environment=this._worldProbe();this.scene.background=sky;if(this.districtScene){this.districtScene.environment=probe;this.districtScene.background=sky;}}
     });
+    this.urbanProbe=null;
+    loadUrbanProbe(probe=>{this.urbanProbe=probe;if(this.usesDetailedWorld)this.scene.environment=this._worldProbe();});
     // Only the current detailed world is allocated. The old legacy builders
     // remain in source for reference but are no longer instantiated.
     this.locationGroup = null;
@@ -325,6 +333,8 @@ export class SceneManager {
     this._bindEvents();
     this.resize();
   }
+
+  _worldProbe(){return ['street_cart','cozy_cafe'].includes(this.activeLocationId)&&this.urbanProbe?this.urbanProbe:this.streetReflection;}
 
   setQuality(level) {
     this.quality = GRAPHICS_PRESETS[level] ? level : 'medium';
@@ -883,7 +893,7 @@ export class SceneManager {
     const geometries=new Set(),materials=new Set(),textures=new Set();
     root.traverse(o=>{
       o.userData.modelDisposed=true;
-      if(o.isReflector)o.dispose();
+      if(o.isReflector||o.isInstancedMesh)o.dispose();
       if(o.geometry&&!o.geometry.userData.sharedModel)geometries.add(o.geometry);
       for(const m of Array.isArray(o.material)?o.material:[o.material]){
         if(!m||m.userData.sharedStreetAsset)continue;
@@ -944,14 +954,14 @@ export class SceneManager {
       this.scene.add(next.root);
     }
     this.scene.background=this.streetSky||new THREE.Color(loc.skyColor);
-    this.scene.environment=this.streetReflection;
-    this.scene.environmentIntensity=loc.id==='airport_lounge'?.64:.49;
+    this.scene.environment=this._worldProbe();
+    this.scene.environmentIntensity=loc.id==='airport_lounge'?.64:.63;
     this.scene.backgroundIntensity=1;
     this.scene.fog=new THREE.Fog(loc.id==='rooftop_cafe'?0xb9b5ad:0xa7bcc8,35,82);
     this.syncWorldGraphics();
-    this.hemi.color.setHex(0xc4def1);this.hemi.groundColor.setHex(0x8d8174);this.hemi.intensity=loc.id==='airport_lounge'?.55:.32;
+    this.hemi.color.setHex(0xc4def1);this.hemi.groundColor.setHex(0x8d8174);this.hemi.intensity=loc.id==='airport_lounge'?.55:.46;
     this.sunLight.color.setHex(loc.id==='rooftop_cafe'?0xffc794:0xffdfb7);
-    this.sunLight.intensity=loc.id==='airport_lounge'?1.74:2.25;
+    this.sunLight.intensity=loc.id==='airport_lounge'?1.74:2.0;
     this.sunLight.position.set(-10,16,11);
     this.sunLight.shadow.normalBias=.013;
     this.renderer.toneMappingExposure=loc.id==='airport_lounge'?.99:.94;
@@ -1194,6 +1204,7 @@ export class SceneManager {
     }
     if (this.usesDetailedWorld) {
       this.ownerAvatar.userData.rightArm.rotation.x = Math.sin(this.clock * 2.6) * .22;
+      refreshSkinnedWorkPose(this.ownerAvatar,this.ownerAvatar.userData.rightArm.rotation.x);
       for (const walker of this.ambientPedestrians) {
         walker.x += dt * walker.direction * .75;
         if (walker.direction > 0 && walker.x > -7.2) walker.x = -11.6;

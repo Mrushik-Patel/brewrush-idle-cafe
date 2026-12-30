@@ -23,3 +23,9 @@
 - Generated wave normals and surf curves, building/venue geometry, aircraft, foliage placement and character meshes are original programmatic assets.
 
 - `vendor/Reflector.js` — original Three.js r170 example object from https://github.com/mrdoob/three.js/blob/r170/examples/jsm/objects/Reflector.js; MIT, existing `vendor/THREE-LICENSE.txt`. BrewRush defines its own ripple/fade shader variant in `src/DetailedLocations.js`; no third-party paid shader or source assets.
+
+## Real-scale street refinement
+- [Street Lamp 01](https://polyhaven.com/a/street_lamp_01), Josh Dean, CC0; actual cast-iron model with original geometry and baked 512px PBR texture maps.
+- [Wide Street 02](https://polyhaven.com/a/wide_street_02), Sergej Majboroda, CC0; the original HDR photo is reduced in linear space to a 256x128 reflection/illumination probe. The existing sky remains the background.
+- [vsim MakeHuman character library](https://github.com/kunalkushwaha/vsim/blob/main/packages/assets/library/CREDITS.md), MakeHuman/MPFB 2 (CC0 generated body, skin, clothing, shoes). The included `suited.glb` is geometry-decimated and texture-optimized; its walk derives from CMU Graphics Lab Motion Capture Database subject 07 trial 01 (free for all uses); other clips are vsim-authored (MIT; copied `vendor/VSIM-LICENSE.txt`). Runtime shirt tinting and hair/hat additions are original. Original data hashes are recorded in the asset manifests.
+- `vendor/SkeletonUtils.js` is from [Three.js r170](https://github.com/mrdoob/three.js/blob/r170/examples/jsm/utils/SkeletonUtils.js), MIT (existing `vendor/THREE-LICENSE.txt`).

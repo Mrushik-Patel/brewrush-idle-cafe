@@ -80,3 +80,20 @@ export function loadPhotographicSky(onReady) {
   }).catch(()=>{/* The generated daylight environment remains active. */});
   return sky;
 }
+
+// Photographic street environment used for reflective glass and metal rather
+// than the pure-sky lighting probe; CC0 original, downsampled in linear space.
+export function loadUrbanProbe(onReady){
+  fetch(new URL('../assets/materials/urban-probe.rgbe',import.meta.url)).then(r=>{if(!r.ok)throw new Error('Street probe unavailable');return r.arrayBuffer()}).then(buf=>{
+    const b=new Uint8Array(buf);if(b.length!==256*128*4)throw new Error('Invalid street probe');
+    const values=new Uint16Array(b.length);
+    for(let i=0;i<b.length;i+=4){
+      const f=Math.pow(2,b[i+3]-136);
+      values[i]=THREE.DataUtils.toHalfFloat(b[i]*f);values[i+1]=THREE.DataUtils.toHalfFloat(b[i+1]*f);
+      values[i+2]=THREE.DataUtils.toHalfFloat(b[i+2]*f);values[i+3]=THREE.DataUtils.toHalfFloat(1);
+    }
+    const texture=new THREE.DataTexture(values,256,128,THREE.RGBAFormat,THREE.HalfFloatType);
+    texture.colorSpace=THREE.LinearSRGBColorSpace;texture.mapping=THREE.EquirectangularReflectionMapping;texture.minFilter=texture.magFilter=THREE.LinearFilter;texture.flipY=true;texture.needsUpdate=true;
+    onReady(texture);
+  }).catch(()=>{/* Keep existing photographic sky lighting. */});
+}

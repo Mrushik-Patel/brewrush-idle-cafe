@@ -86,7 +86,7 @@ export class CameraController {
     this.districtLayout=false;
     this.bounds={minX:-4.2,maxX:4.2,minZ:-3.2,maxZ:3.4};
     this.camera=active?this.perspectiveCamera:this.orthographicCamera;
-    if(active)this.offset.set(15.6,15.4,18.2);else this.offset.set(11.5,13,12.5);
+    if(active)this.offset.set(13.7,12.5,20.5);else this.offset.set(11.5,13,12.5);
     this.resize(this.domElement.clientWidth, this.domElement.clientHeight);
     this.reset();
     this.target.copy(this.desiredTarget);
@@ -166,10 +166,9 @@ export class CameraController {
 
       const panScale = this.baseFrustum / Math.max(220,el.clientHeight) / this.zoom * .8;
       // Rotate screen drag into isometric ground axes
-      const rightX = 0.72;
-      const rightZ = -0.69;
-      const fwdX = 0.69;
-      const fwdZ = 0.72;
+      const norm=Math.hypot(this.offset.x,this.offset.z);
+      const rightX=this.offset.z/norm,rightZ=-this.offset.x/norm;
+      const fwdX=this.offset.x/norm,fwdZ=this.offset.z/norm;
       this.desiredTarget.x -= (dx * rightX + dy * fwdX) * panScale;
       this.desiredTarget.z -= (dx * rightZ + dy * fwdZ) * panScale;
       this._clampTarget(this.desiredTarget);

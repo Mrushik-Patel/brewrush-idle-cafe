@@ -325,5 +325,17 @@
         "modifications": "Verified originals, downsampled atlas to 512px, cropped one isolated leaf, masked extraneous adjacent stems, combined color and alpha as WebP."
       }
     ]
+  },
+  {
+    "asset": "wide_street_02",
+    "author": "Sergej Majboroda",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/wide_street_02",
+    "original": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/wide_street_02_1k.hdr",
+    "original_md5": "2d37b07ac348e8dd57f9f97c23022f76",
+    "filename": "urban-probe.rgbe",
+    "sha256": "b1a97aca03ffd8549039472c08db6d6a7e839e4eecf030234d31eef00321545e",
+    "bytes": 131072,
+    "modifications": "1024x512 Radiance HDR decoded; averaged in linear light to 256x128 RGBE pixel data, preserving dynamic range."
   }
 ]
