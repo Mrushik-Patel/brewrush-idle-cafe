@@ -187,6 +187,7 @@ function branch(p,k,a,b,r1,r2){
   m.position.copy(start.add(end).multiplyScalar(.5));m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),direction.normalize());m.castShadow=true;p.add(m);
 }
 export function tree(p,k,x,z,s=1){
+  const obstacle=new THREE.Group();obstacle.position.set(x,0,z);obstacle.userData.walkObstacle={w:.38*s,d:.38*s};p.add(obstacle);
   // Irregular crown, real trunk taper and diverging branches at staggered
   // heights. Several masses leave daylight between leaves and limbs.
   const seed=Math.round((x+31)*51+(z+31)*119);
@@ -205,16 +206,18 @@ export function tree(p,k,x,z,s=1){
   leafyCrown(p,x+.12*s,crownCenter+.48*s,z-.08*s,.48*s,seed+57,120);
 }
 export function planter(p,k,x,z,w=1,d=.42){
+  const obstacle=new THREE.Group();obstacle.position.set(x,0,z);obstacle.userData.walkObstacle={w,d};p.add(obstacle);
   k.box(p,w,.38,d,x,.19,z,0xb66c48);k.box(p,w-.12,.07,d-.10,x,.405,z,0x574336);
   for(let i=0;i<3;i++){leafyCrown(p,x+(i-1)*w*.28,.60,z,.25,100+i*239,24);const flower=k.sphere(p,.055,x+(i-1)*w*.28,.81,z,i===1?0xe8b75b:0xe29268);flower.scale.set(1.3,.45,1.3);}
 }
 export function bench(p,k,x,z){
+  const obstacle=new THREE.Group();obstacle.position.set(x,0,z);obstacle.userData.walkObstacle={w:1.65,d:.58};p.add(obstacle);
   for(const xx of [-.62,.62])k.box(p,.11,.46,.48,x+xx,.23,z,PALETTE.dark);
   for(let i=0;i<4;i++)k.box(p,1.65,.085,.12,x,.48,z+(i-1.5)*.135,streetMaterial('wood'));
   for(let i=0;i<3;i++)k.box(p,1.65,.09,.08,x,.65+i*.12,z-.23,streetMaterial('wood'));
 }
 export function lamp(p,k,x,z){
-  const mount=new THREE.Group();mount.position.set(x,.04,z);p.add(mount);
+  const mount=new THREE.Group();mount.position.set(x,.04,z);mount.userData.walkObstacle={w:.32,d:.32};p.add(mount);
   const fallback=new THREE.Group();mount.add(fallback);
   k.cyl(fallback,.11,.16,.18,0,.09,0,PALETTE.dark);k.cyl(fallback,.045,.065,2.18,0,1.19,0,0x394743);
   k.box(fallback,.48,.07,.14,.19,2.26,0,0x394743);k.cyl(fallback,.19,.24,.13,.38,2.19,0,0x394743);

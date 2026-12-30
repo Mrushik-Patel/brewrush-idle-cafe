@@ -58,7 +58,7 @@ export class StaffManager {
       }
       animateCharacter(w.mesh,w.phase,Math.abs(dx) > .08);
       if(Math.abs(dx)<=.08){w.mesh.userData.rightArm.rotation.x = -.3+Math.sin(w.phase)*.22;refreshSkinnedWorkPose(w.mesh,w.mesh.userData.rightArm.rotation.x);}
-      w.mesh.position.y = (this.sceneMgr.usesDetailedWorld ? .20 : .08) + Math.abs(Math.sin(w.phase)) * 0.05;
+      this.sceneMgr.groundCharacter(w.mesh);
     }
   }
 }

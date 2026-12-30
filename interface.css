@@ -288,3 +288,50 @@ button:focus-visible {outline:2px solid #d4b877;outline-offset:2px;}
 .district-view #city-site-card{display:none!important;}
 
 .district-view.city-map-view #city-site-card:not(.hidden){display:block!important;}
+
+/* Clear ownership boards, projected from the actual 3D building roof. */
+#city-label-layer{position:fixed;inset:0;z-index:12;pointer-events:none;overflow:hidden}
+.city-map-label{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;width:148px;min-height:44px;padding:4px 7px;border:1px solid #96ddeb;border-radius:8px;background:linear-gradient(#246d8cf5,#123b55fa);color:#fff;box-shadow:0 2px 0 #102e40,0 5px 10px #102c4655;pointer-events:auto;cursor:pointer;line-height:1.09;font-family:var(--font-body);font-weight:800}
+.city-map-label::after{content:"";position:absolute;width:10px;height:10px;left:calc(50% - 5px);bottom:-6px;transform:rotate(45deg);background:#123b55;border-right:1px solid #96ddeb;border-bottom:1px solid #96ddeb;z-index:-1}
+.city-map-label small{font-size:.54rem;color:#a4ecdb;letter-spacing:.06em;line-height:1.1;margin-bottom:3px}
+.city-map-label strong{font-size:.76rem;line-height:1.1;font-weight:800}
+.city-map-label[data-kind="factories"]{border-color:#f2d488}.city-map-label[data-kind="factories"] small{color:#ffe18a}
+.city-map-label[data-kind="properties"] small{color:#b7d6f8}
+.city-map-label.future{background:linear-gradient(#f4f7eaf0,#e2dfc8f5);border-color:#b6ae80;color:#3d523f;box-shadow:0 2px 0 #9a936b}
+.city-map-label.future small{color:#6b7855}.city-map-label.future::after{background:#e2dfc8;border-color:#b6ae80}
+.city-map-label.selected{outline:2px solid #ffd45f;outline-offset:2px}
+.city-directory-button{min-height:44px;gap:5px;padding:6px 10px;white-space:nowrap}.city-directory-button .ui-icon{width:28px;height:28px}
+.city-directory{position:fixed;z-index:29;right:max(12px,env(safe-area-inset-right));top:max(67px,calc(env(safe-area-inset-top) + 60px));bottom:max(75px,calc(env(safe-area-inset-bottom) + 67px));width:min(372px,44vw);display:flex;flex-direction:column;gap:7px;padding:10px;border:1px solid #80b4c9;border-radius:12px;box-shadow:0 3px 0 #285a71,0 10px 20px #153c5155;background:linear-gradient(#f8fdff,#d9eef4);color:#184764}
+.directory-header{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:linear-gradient(#327e97,#184e72);color:#fff;border-radius:8px;flex:none}
+.directory-header .site-kicker{color:#ffda79}.directory-header h2{font-size:1.25rem;color:white;margin:1px 0 3px}.directory-header p{font-size:.67rem;color:#d8f3fa;margin:0}
+.city-next-cafe{border:1px solid #a6cfcf;border-radius:7px;background:#f2faf8;padding:7px 9px;font-size:.70rem;line-height:1.3;flex:none}
+.city-next-cafe strong{display:block;color:#205273;font-size:.77rem}
+.city-next-cafe .city-unlock-progress{height:7px;border-radius:5px;background:#bfd7dc;overflow:hidden;margin:5px 0}
+.city-next-cafe .city-unlock-progress span{display:block;height:100%;background:linear-gradient(90deg,#38b7a6,#f8cc56)}
+.city-directory-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;background:#c8e2eb;border-radius:7px;padding:3px;flex:none}
+.city-directory-tabs button{border:0;border-radius:5px;padding:6px 2px;color:#21536c;background:transparent;font-size:.69rem;font-weight:800}
+.city-directory-tabs button.active{background:linear-gradient(#39b5c8,#217fa2);color:white;box-shadow:0 1px 0 #1f5b77}
+.city-lot-toggle{display:flex;align-items:center;gap:6px;font-size:.67rem;font-weight:700;color:#396477;padding:2px 4px;flex:none}
+.city-lot-toggle input{accent-color:#23849b;width:15px;height:15px;margin:0}
+.city-directory-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:6px;padding:2px}
+.city-directory-row{display:flex;flex-direction:column;gap:6px;flex:none;background:#f8fcfe;border:1px solid #bdd9e3;border-radius:8px;padding:7px;box-shadow:0 1px 0 #afcdd8}
+.city-directory-row.owned{border-color:#8fcac1;background:#effaf9}
+.city-directory-row .dir-row-main{display:flex;align-items:center;gap:7px}
+.city-directory-row .row-icon{width:35px;height:35px}.city-directory-row .row-icon .ui-icon{width:31px;height:31px}
+.dir-row-info{flex:1;min-width:0}.dir-row-info h3{font-size:.81rem;margin:0 0 2px;color:#204c63}.dir-row-info p{font-size:.65rem;line-height:1.25;margin:0;color:#53778a}
+.dir-row-actions{display:flex;justify-content:flex-end;gap:5px}.dir-row-actions .btn{min-height:29px;padding:5px 7px;font-size:.65rem}
+.dir-world{margin:8px;padding:10px;font-size:.80rem;line-height:1.45;background:#eff7fa;border:1px solid #bfdce3;border-radius:8px;color:#315a70}
+.dir-world h3{font-size:.92rem;margin:0 0 7px}
+.district-view.city-map-view #city-directory:not(.hidden){display:flex!important}
+@media (max-height:430px){.city-directory-button{min-height:36px;padding:4px 7px}.city-directory-button .ui-icon{width:25px;height:25px}.city-directory-button span{display:none}
+.city-map-label{width:116px;min-height:40px;padding:3px 4px}.city-map-label small{font-size:.48rem;margin-bottom:2px}.city-map-label strong{font-size:.67rem}
+.city-directory{top:46px;bottom:53px;right:6px;width:min(320px,43vw);gap:4px;padding:6px}
+.directory-header{padding:5px 7px}.directory-header h2{font-size:1rem;margin:0 0 1px}.directory-header p{font-size:.56rem}
+.city-next-cafe{padding:4px 6px;font-size:.60rem}.city-next-cafe strong{font-size:.66rem}.city-next-cafe .city-unlock-progress{height:4px;margin:3px 0}
+.city-directory-tabs button{padding:4px 1px;font-size:.58rem}.city-lot-toggle{font-size:.57rem;padding:1px 3px}
+.city-directory-row{padding:5px;gap:3px}.dir-row-actions .btn{min-height:26px;padding:3px 5px}
+}
+@media(max-height:320px){.city-directory{top:44px;bottom:50px}.city-next-cafe{display:none}.directory-header p{display:none}.city-directory-tabs button{font-size:.56rem}.city-lot-toggle{font-size:.55rem}}
+.city-map-label::after{left:calc(var(--arrow-x,50%) - 5px)}
+.city-map-label.below-anchor::after{bottom:auto;top:-6px;border-right:0;border-bottom:0;border-left:1px solid #96ddeb;border-top:1px solid #96ddeb;background:#246d8c}
+.city-map-label.future.below-anchor::after{background:#f4f7ea;border-color:#b6ae80}

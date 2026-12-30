@@ -31,6 +31,30 @@ function clothingMap(original,tone){
   const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.flipY=original.flipY;map.anisotropy=4;map.userData.sharedStreetAsset=true;
   uniformMaps.set(key,map);return map;
 }
+const soleSampleCache=new Map(),footPoint=new THREE.Vector3(),rootScale=new THREE.Vector3();
+function collectSoleSamples(visual){
+  const samples=[];
+  visual.traverse(o=>{
+    if(!o.isSkinnedMesh)return;
+    const key=o.geometry.uuid;
+    if(!soleSampleCache.has(key)){
+      const left=[],right=[];
+      for(let i=0;i<o.geometry.attributes.position.count;i++){
+        o.getVertexPosition(i,footPoint);footPoint.applyMatrix4(o.matrixWorld);
+        // Sample only actual shoe bottoms in the normalized standing pose.
+        if(footPoint.y<.125&&footPoint.y>-.035)(footPoint.x<0?left:right).push({i,y:footPoint.y});
+      }
+      const sample=(a)=>{
+        a.sort((l,r)=>l.y-r.y);
+        const lowest=a.slice(0,20).map(v=>v.i),stride=Math.max(1,Math.ceil(a.length/22));
+        for(let j=0;j<a.length;j+=stride)lowest.push(a[j].i);return [...new Set(lowest)];
+      };
+      soleSampleCache.set(key,[...sample(left),...sample(right)]);
+    }
+    const indices=soleSampleCache.get(key);if(indices.length)samples.push({mesh:o,indices});
+  });
+  return samples;
+}
 const q=new THREE.Quaternion(),parentQ=new THREE.Quaternion(),targetQ=new THREE.Quaternion();
 // Rendered character is an independent skeleton; simulation continues to own the
 // hidden pose controls, collisions and customer position, including chair height.
@@ -83,7 +107,8 @@ export function attachSkinnedGuest(root,options={}){
       head.worldToLocal(center);cap.position.copy(center);
       cap.quaternion.copy(headQ.invert());cap.castShadow=true;head.add(cap);
     }
-    root.userData.skinned={visual,mixer,idleAction,walkAction,bones,playing:'idle',lastPhase:0,mode:'idle',frameTime:0};
+    const soleSamples=collectSoleSamples(visual);
+    root.userData.skinned={visual,mixer,idleAction,walkAction,bones,baseY:visual.position.y,soleSamples,playing:'idle',lastPhase:0,mode:'idle',frameTime:0};
     const cup=root.userData.cup;
     // Keep intact simulation pose handles, but hide their old geometric shells.
     root.traverse(o=>{if(o.isMesh&&!cup?.getObjectById(o.id))o.visible=false;});
@@ -121,8 +146,28 @@ export function advanceSkinnedGuest(root,phase,walking){
   }
   if(root.userData.cup?.visible){const cup=root.userData.cup;cup.parent.getWorldQuaternion(parentQ);root.getWorldQuaternion(q);cup.quaternion.copy(parentQ.invert().multiply(q));}
 }
+// Ground the actual posed shoe vertices, not the pelvis or a fixed bobbing
+// root. One planted foot remains in contact throughout the mocap gait.
+export function groundSkinnedGuest(root,floorY){
+  root.position.y=floorY;
+  const r=root.userData.skinned;
+  if(!r||!r.soleSamples?.length)return;
+  r.visual.position.y=r.baseY;
+  root.updateMatrixWorld(true);
+  if(root.getWorldScale(rootScale).y<.60)return; // fresh construction-scale reveal
+  let minY=Infinity;
+  for(const {mesh,indices} of r.soleSamples){
+    for(const i of indices){mesh.getVertexPosition(i,footPoint);footPoint.applyMatrix4(mesh.matrixWorld);if(footPoint.y<minY)minY=footPoint.y;}
+  }
+  if(Number.isFinite(minY)){
+    r.visual.position.y+=THREE.MathUtils.clamp((floorY+.003-minY)/rootScale.y,-.42,.42);
+    r.visual.updateMatrixWorld(true);
+    r.lastGround={floorY,soleY:minY+(r.visual.position.y-r.baseY)*rootScale.y};
+  }
+}
 export function seatSkinnedGuest(root,t,sip){
   const r=root.userData.skinned;if(!r)return;
+  r.visual.position.y=r.baseY;
   action(r,'seat');r.mixer.setTime(0);
   // Hip, knee and foot align with the physical chair while torso remains upright.
   for(const side of ['l','r']){

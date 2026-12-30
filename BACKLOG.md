@@ -23,3 +23,5 @@
 - [x] V8.3 same-road-grid city ownership; factory/property physical purchase and in-map upgrade, branch snapshots, free management switching with high-water gates and no doubled passive income. All locations can open municipal overview.
 - [ ] Real international café city visits with authenticated opt-in, server-side validated versioned public snapshots, read-only visitors, privacy/moderation, actual account and network tests. No fake players; no external service deployment yet.
 - [ ] Convert factory passive-only abstraction into deeper supply-chain inventory with real bounded delivery, material flow, rent/wages/net accounting and per-site staff simulation incl. non-active sites; preserve current save/economic benefits and test migrations. Continue SimCity visual acceptance and physical Android profiling.
+- [x] V8.4: ownership nameboards and My City directory, next café progress and real-world-visit status; measured walk surfaces and posed shoe grounding, landscaping-aware pedestrian paths.
+- [ ] Physical Android validation of grounding, route congestion and map board readability across device sizes, plus native frame pacing.

@@ -116,7 +116,7 @@ export class CameraController {
   }
 
   focusOn(pos, zoomLevel = 1.25) {
-    this.desiredTarget.set(pos.x, 0.5, pos.z);
+    this.desiredTarget.set(pos.x, pos.y??0.5, pos.z);
     this._clampTarget(this.desiredTarget);
     this.zoom = Math.max(this.minZoom, Math.min(this.maxZoom, zoomLevel));
     this._applyFrustum();

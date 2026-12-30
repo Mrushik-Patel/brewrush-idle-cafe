@@ -48,7 +48,7 @@ export class CustomerManager {
       hat: i % 4 === 0,
     });
     const startLeft = i % 2 === 0;
-    mesh.position.set(startLeft ? -8.5 : 8.5, 0.05, 4.35);
+    mesh.position.set(startLeft ? -8.5 : 8.5,0,4.35);this.sceneMgr.groundCharacter(mesh);
     this.sceneMgr.scene.add(mesh);
 
     const orderStation = this._pickUnlockedStation(gameState);
@@ -102,7 +102,7 @@ export class CustomerManager {
         customer.seat=seat;
         customer.approach=approach;
         customer.path=path;
-        customer.pathIndex=0;
+        customer.pathIndex=0;customer.seatRouteRevision=this.sceneMgr.pedestrianRevision||0;
         customer.state='walking_to_seat';
         customer.dwell=9+(this.nextId%4)*1.5;
         return true;
@@ -119,7 +119,7 @@ export class CustomerManager {
     // fulfills and pays for takeaway orders.
     c.paid=true;
     c.mesh.userData.cup.visible = true;
-    if(!this._trySeat(c))c.state='leaving';
+    if(!this._trySeat(c)){c.state='leaving';c.path=this._exitRoute(c);c.pathIndex=0;}
     this._reindexQueue();
     return { customer: c, screen };
   }
@@ -131,7 +131,6 @@ export class CustomerManager {
     if(dist<.06){p.x=target.x;p.z=target.z;c.pathIndex++;return c.pathIndex>=c.path.length;}
     const d=Math.min(dist,speed*dt);p.x+=dx/dist*d;p.z+=dz/dist*d;
     c.mesh.rotation.y=Math.atan2(dx,dz);
-    p.y=.05+Math.abs(Math.sin(c.phase))*.04;
     return false;
   }
 
@@ -142,11 +141,23 @@ export class CustomerManager {
     pos.z=approach.z+(seat.z-approach.z)*eased;
     // Articulated hips are at .77 world metres above the character root.
     // Move the hips to the actual physical seat surface; knees bend to floor.
-    pos.y=.05+(seat.y-.77-.05)*eased;
+    const standingFloor=this.sceneMgr.getWalkSurface(approach.x,approach.z);
+    pos.y=standingFloor+(seat.y-.77-standingFloor)*eased;
     c.mesh.rotation.y=seat.heading;
     poseSeatedCharacter(c.mesh,eased,sip);
   }
 
+  _exitRoute(c){
+    const from=c.mesh.position,obstacles=this.sceneMgr.getDiningOptions().obstacles;
+    // Both exits use the actual sidewalk; route around visible furniture.
+    const exits=[{x:10.7,z:4.35},{x:-10.7,z:4.35}].sort((a,b)=>Math.abs(a.x-from.x)-Math.abs(b.x-from.x));
+    for(const exit of exits){const route=planDiningRoute(from,exit,obstacles);if(route)return route;}
+    return null;
+  }
+  _animateGrounded(c,x,z){
+    const moving=Math.hypot(c.mesh.position.x-x,c.mesh.position.z-z)>.004;
+    animateCharacter(c.mesh,c.phase,moving);this.sceneMgr.groundCharacter(c.mesh);
+  }
   update(dt, gameState, maxQueue, speedMult, stationMgr, onCustomerServed) {
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0) {
@@ -159,28 +170,24 @@ export class CustomerManager {
     for (let i = this.customers.length - 1; i >= 0; i--) {
       const c = this.customers[i];
       c.phase += dt * 5.2;
-      if(!['sitting_down','seated','standing_up'].includes(c.state))animateCharacter(c.mesh,c.phase,c.state === 'walking_to_queue' || c.state === 'walking_to_seat' || c.state === 'leaving');
+      const oldX=c.mesh.position.x,oldZ=c.mesh.position.z;
 
       if (c.state === 'walking_to_queue') {
         const slot = this._queueSlot(c.queueIndex);
-        const dx = slot.x - c.mesh.position.x;
-        const dz = slot.z - c.mesh.position.z;
-        if (Math.abs(dx) > 0.14) {
-          c.mesh.position.x += Math.sign(dx) * Math.min(Math.abs(dx), moveSpeed * dt);
-          c.mesh.rotation.y = dx > 0 ? Math.PI / 2 : -Math.PI / 2;
-        } else if (Math.abs(dz) > 0.14) {
-          c.mesh.position.z += Math.sign(dz) * Math.min(Math.abs(dz), moveSpeed * dt);
-          c.mesh.rotation.y = dz > 0 ? 0 : Math.PI;
-        } else {
-          c.state = 'queued';
-          c.mesh.rotation.y = Math.PI;
+        const revision=this.sceneMgr.pedestrianRevision||0;
+        const key=c.queueIndex+':'+revision;
+        c.queueRetry=Math.max(0,(c.queueRetry||0)-dt);
+        if(c.queueRouteKey!==key||(!c.path&&c.queueRetry===0)){
+          c.queueRouteKey=key;c.queueRetry=.8;c.path=planDiningRoute(c.mesh.position,slot,this.sceneMgr.getDiningOptions().obstacles);c.pathIndex=0;
         }
-        c.mesh.position.y = 0.05 + Math.abs(Math.sin(c.phase)) * 0.06;
+        if(c.path&&this._walkDiningPath(c,dt,moveSpeed)){
+          c.state='queued';c.path=null;c.mesh.rotation.y=Math.PI;
+        }
       } else if (c.state === 'queued' || c.state === 'waiting') {
         const slot = this._queueSlot(c.queueIndex);
         c.mesh.position.x = Math.abs(slot.x-c.mesh.position.x)<.025 ? slot.x : c.mesh.position.x+(slot.x-c.mesh.position.x)*Math.min(1,dt*6);
         c.mesh.position.z = Math.abs(slot.z-c.mesh.position.z)<.025 ? slot.z : c.mesh.position.z+(slot.z-c.mesh.position.z)*Math.min(1,dt*6);
-        c.mesh.position.y = 0.05 + Math.sin(c.phase * 0.5) * 0.025;
+
 
         // If baristas are hired, automatically start idle station for queued customer
         if (c.state === 'queued' && !c.assigned && (gameState.staff.barista || 0) > 0) {
@@ -190,6 +197,13 @@ export class CustomerManager {
           }
         }
       } else if(c.state==='walking_to_seat'){
+        const revision=this.sceneMgr.pedestrianRevision||0;
+        if(c.seatRouteRevision!==revision){
+          const path=planDiningRoute(c.mesh.position,c.approach,this.sceneMgr.getDiningOptions().obstacles);
+          c.seatRouteRevision=revision;
+          if(path){c.path=path;c.pathIndex=0;}
+          else{this.seats.release(c.id);c.seat=null;c.state='leaving';c.path=this._exitRoute(c);c.pathIndex=0;this._animateGrounded(c,oldX,oldZ);continue;}
+        }
         if(this._walkDiningPath(c,dt,moveSpeed*.82)){
           c.state='sitting_down';c.poseTime=0;
         }
@@ -207,8 +221,7 @@ export class CustomerManager {
         c.poseTime=Math.min(1,c.poseTime+dt/.65);this._setSeated(c,1-c.poseTime);
         if(c.poseTime>=1){
           this.seats.release(c.id);
-          const {obstacles}=this.sceneMgr.getDiningOptions();
-          c.path=planDiningRoute(c.mesh.position,{x:10.7,z:4.35},obstacles);
+          c.path=this._exitRoute(c);
           c.pathIndex=0;c.state='leaving';c.seat=null;
         }
       } else if (c.state === 'leaving') {
@@ -216,7 +229,7 @@ export class CustomerManager {
           if(this._walkDiningPath(c,dt,moveSpeed)){
             this.seats.release(c.id);
             this.sceneMgr.scene.remove(c.mesh);disposeCharacter(c.mesh);this.customers.splice(i,1);
-          }
+          }else this._animateGrounded(c,oldX,oldZ);
           continue;
         }
         if (c.mesh.position.z < 4.25) {
@@ -226,14 +239,14 @@ export class CustomerManager {
           c.mesh.position.x += moveSpeed * 1.15 * dt;
           c.mesh.rotation.y = Math.PI / 2;
         }
-        c.mesh.position.y = 0.05 + Math.abs(Math.sin(c.phase)) * 0.06;
         if (c.mesh.position.x > 9.2) {
           this.seats.release(c.id);
           this.sceneMgr.scene.remove(c.mesh);
           disposeCharacter(c.mesh);
-          this.customers.splice(i, 1);
+          this.customers.splice(i, 1);continue;
         }
       }
+      if(!['sitting_down','seated','standing_up'].includes(c.state))this._animateGrounded(c,oldX,oldZ);
     }
   }
 

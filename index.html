@@ -23,6 +23,7 @@
   <div id="canvas-wrap" aria-label="BrewRush 3D Cafe World"></div>
   <div id="fx-layer" aria-hidden="true"></div>
   <div id="overlay-layer"></div>
+  <div id="city-label-layer" aria-label="City plot nameboards"></div>
 
   <!-- Top HUD -->
   <header id="hud-top">
@@ -56,13 +57,22 @@
 
     <div class="hud-group">
       <button id="btn-empire" class="btn btn-cream empire-button" title="Open Empire View"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#empire"></use></svg><span>Empire</span></button>
-      <button id="btn-city-overview" class="circle-btn hidden" title="Explore city" aria-label="Explore city"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#cities"></use></svg></button>
+      <button id="btn-city-overview" class="btn btn-cream city-directory-button hidden" title="My City — cafés, factories and properties" aria-label="My City"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#cities"></use></svg><span>My City</span></button>
       <button id="btn-cam-reset" class="circle-btn" title="Reset Camera" aria-label="Reset Camera"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#camera"></use></svg></button>
       <button id="btn-fullscreen" class="circle-btn hidden" aria-label="Full screen" title="Full screen" aria-pressed="false"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#fullscreen"></use></svg></button>
       <button id="btn-settings" class="circle-btn" title="Settings" aria-label="Settings"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#gear"></use></svg></button>
     </div>
   </header>
 
+  <aside id="city-directory" class="city-directory hidden" aria-label="My City directory">
+    <div class="directory-header"><div><span class="site-kicker">BREWRUSH EMPIRE</span><h2>My City</h2><p id="city-directory-summary">Your businesses</p></div><button id="city-directory-close" class="circle-btn sm-btn" aria-label="Close My City">×</button></div>
+    <div id="city-next-cafe" class="city-next-cafe"></div>
+    <div class="city-directory-tabs" role="group" aria-label="Filter city sites">
+      <button data-city-tab="cafes" class="active">Cafés</button><button data-city-tab="factories">Factories</button><button data-city-tab="properties">Property</button><button data-city-tab="world">World</button>
+    </div>
+    <label class="city-lot-toggle"><input type="checkbox" id="city-show-future"> Show future lots on map</label>
+    <div id="city-directory-list" class="city-directory-list"></div>
+  </aside>
   <aside id="city-site-card" class="city-site-card hidden" aria-label="Selected business plot">
     <div class="city-site-heading"><span class="site-kicker" id="city-site-kind">YOUR CITY</span><button id="city-site-close" class="circle-btn sm-btn" aria-label="Close site">×</button></div>
     <h3 id="city-site-name"></h3><p id="city-site-status"></p><p id="city-site-detail"></p>

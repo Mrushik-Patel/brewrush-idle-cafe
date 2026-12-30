@@ -46,7 +46,8 @@ with sync_playwright() as pw:
  p.goto(origin,wait_until='domcontentloaded',timeout=90000);p.wait_for_selector('#canvas-wrap canvas')
  p.wait_for_function('window.__qaScene?.getDiningOptions().seats.length>=8',timeout=90000)
  verify_seat(p,'01-street-seated')
- p.locator('[data-tab=cities]').click();p.locator('#sheet-content .row-card').filter(has_text='Cozy Cafe').locator('button').click();p.locator('#sheet-close').click()
+ p.locator('[data-tab=cities]').click();p.locator('#sheet-content .row-card').filter(has_text='Cozy Cafe').locator('[data-cafe-action]').click()
+ if p.locator('#sheet-close').is_visible():p.locator('#sheet-close').click()
  assert p.locator('#hud-loc-name').inner_text()=='Cozy Cafe'
  p.wait_for_function('window.__qaScene?.getDiningOptions().seats.length>=8',timeout=90000)
  verify_seat(p,'02-cozy-seated')

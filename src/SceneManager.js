@@ -1,5 +1,6 @@
+import {walkSurfaceHeight} from './PedestrianGround.js';
 import * as THREE from 'three';
-import { STATIONS, GRAPHICS_PRESETS } from './config.js';
+import { STATIONS, GRAPHICS_PRESETS, LOCATIONS } from './config.js';
 import { CameraController } from './CameraController.js';
 import { buildLocationEnvironment, buildDetailedStationVisual } from './LocationBuilders.js';
 import { buildStreetCartScene, buildStreetStation, finishDetailedStation } from './StreetCartScene.js';
@@ -9,7 +10,7 @@ import {CITY_SITES,citySiteState,citySiteSignature,makeCitySite} from './CityEst
 import { buildEmpireDistrict } from './EmpireDistrict.js';
 import { makeOutdoorReflection, loadPhotographicSky, loadUrbanProbe } from './StreetMaterials.js';
 import { makeStreetCharacter } from './StreetCharacter.js';
-import { attachSkinnedGuest, advanceSkinnedGuest, seatSkinnedGuest, refreshSkinnedWorkPose } from './SkinnedGuest.js';
+import { attachSkinnedGuest, advanceSkinnedGuest, seatSkinnedGuest, refreshSkinnedWorkPose, groundSkinnedGuest } from './SkinnedGuest.js';
 
 function createTileTex(a, b, grid = 4) {
   const c = document.createElement('canvas');
@@ -324,7 +325,7 @@ export class SceneManager {
     this.streetCar=null;
     this.ambientPedestrians = [
       {mesh:makeRealisticCharacter({shirt:0xc77851,skin:0xb67d56,hair:0x3b2416}),x:-11.4,z:4.52,direction:1},
-      {mesh:makeRealisticCharacter({shirt:0x7f8cbd,skin:0xf2c6a0,hair:0x7f4f24}),x:8.6,z:2.84,direction:-1}
+      {mesh:makeRealisticCharacter({shirt:0x7f8cbd,skin:0xf2c6a0,hair:0x7f4f24}),x:8.6,z:4.52,direction:-1}
     ];
     for (const walker of this.ambientPedestrians) { walker.mesh.scale.setScalar(.94); this.scene.add(walker.mesh); }
     this.ownerAvatar = makeRealisticCharacter({shirt:0xf6e9d4,apron:0x437b75,hat:true,skin:0xdca57c});
@@ -947,6 +948,7 @@ export class SceneManager {
         this.cityEstateRoot.remove(old);this.disposeWorld(old);
       }
       const lot=makeCitySite(site,status);this.cityEstateRoot.add(lot);this.cityEstateMap.set(site.id,lot);
+      lot.updateWorldMatrix(true,true);lot.userData.labelTop=new THREE.Box3().setFromObject(lot).max.y+.40;
       if(builtId===site.id&&status.owned){
         const body=lot.getObjectByName('site_development');
         if(body)this.animateConstruction(body,new THREE.Vector3(site.x,.18,site.z),true);
@@ -954,10 +956,33 @@ export class SceneManager {
     }
     return true;
   }
+  getCityMarkerProjections(state,{future=false,selected=null}={}){
+    if(!this.cityFabric||!this.cityEstateMap||(this.districtScene&&this.districtKind!=='city'))return [];
+    const cityMode=this.districtKind==='city'||this.cameraCtrl.zoom<.87||Math.hypot(this.cameraCtrl.target.x,this.cameraCtrl.target.z)>8;
+    if(!cityMode)return [];
+    const result=[];
+    if(this.districtKind!=='city'){
+      const pos=new THREE.Vector3(0,this.activeLocationId==='cozy_cafe'?4.65:3.85,-.50);
+      const projection=this.projectToScreen(pos);
+      const active=LOCATIONS.find(l=>l.id===this.activeLocationId);
+      if(active)result.push({...projection,id:'active_cafe_board',kind:'cafes',owned:true,name:active.name,caption:'MY CAFE · ACTIVE',priority:100});
+    }
+    for(const lot of this.cityEstateMap.values()){
+      const site=lot.userData.citySite,s=lot.userData.siteStatus;
+      if(s.active&&this.districtKind!=='city')continue;
+      const nextCafe=site.kind==='cafes'&&site.index===Math.max(state.locationIndex||0,state.highestLocationIndex||0)+1;
+      if(!s.owned&&!future&&!nextCafe&&selected!==site.id)continue;
+      const pos=new THREE.Vector3(site.x,lot.userData.labelTop||1.8,site.z);
+      const projection=this.projectToScreen(pos);
+      const caption=s.owned?(site.kind==='factories'?'MY FACTORY · LV '+s.level:site.kind==='properties'?'MY PROPERTY':s.active?'MY CAFE · ACTIVE':'MY CAFE · OPERATING'):(nextCafe?'NEXT CAFE':'FUTURE PLOT');
+      result.push({...projection,id:site.id,kind:site.kind,owned:s.owned,name:site.entry.name,caption,priority:selected===site.id?120:s.active?100:s.owned?site.kind==='factories'?90:80:nextCafe?35:20});
+    }
+    return result;
+  }
   focusCitySite(id){
     const lot=this.cityEstateMap?.get(id);
     if(!this.cityFabric||!lot)return false;
-    this.cameraCtrl.focusOn({x:lot.position.x,z:lot.position.z},.82);
+    this.cameraCtrl.focusOn({x:lot.position.x,y:Math.max(3.7,(lot.userData.labelTop||1.8)+1.8),z:lot.position.z},.72);
     return true;
   }
   citySiteHit(ray){
@@ -1043,7 +1068,7 @@ export class SceneManager {
       this.streetCar=next.car;
       this.streetUpgradeGroups=next.upgradeGroups;
       this.kioskMilestones=next.kioskMilestones;
-      this.activeLocationId=loc.id;
+      this.activeLocationId=loc.id;this.pedestrianRevision=(this.pedestrianRevision||0)+1;
       this.scene.add(next.root);
     }
     this.scene.background=this.streetSky||new THREE.Color(loc.skyColor);
@@ -1069,14 +1094,25 @@ export class SceneManager {
   }
 
 
+  getWalkSurface(x,z){return walkSurfaceHeight(this.activeLocationId,x,z);}
+  groundCharacter(mesh){groundSkinnedGuest(mesh,this.getWalkSurface(mesh.position.x,mesh.position.z));}
   getDiningOptions(){
     const seats=[],obstacles=[{minX:-5.12,maxX:5.12,minZ:-4.8,maxZ:1.27}];
     if(this.activeLocationId==='cozy_cafe')for(const x of [-7.50,7.50])obstacles.push({minX:x-.20,maxX:x+.20,minZ:-6.10,maxZ:1.34});
     if(!this.locationGroup)return {seats,obstacles};
     this.locationGroup.updateMatrixWorld(true);
-    this.locationGroup.traverseVisible(g=>{
-      if(!g.userData.seatingReady||!g.userData.seatAnchors||this.constructionAnimations.has(g))return;
-      const bounds=g.userData.seatBounds;const center=g.getWorldPosition(new THREE.Vector3());
+    // Exclude remote city plots from ALL pedestrian navigation. Include
+    // actual planter/bench/tree footprints and physical dining table bounds.
+    const visit=g=>{
+      if(!g.visible||g===this.cityFabric||this.constructionAnimations.has(g))return;
+      const footprint=g.userData.walkObstacle,seatReady=g.userData.seatingReady&&g.userData.seatAnchors;
+      const center=(footprint||seatReady)?g.getWorldPosition(new THREE.Vector3()):null;
+      if(footprint&&Math.abs(center.x)<12.8&&center.z>-5.6&&center.z<5.5){
+        obstacles.push({group:g.uuid,minX:center.x-footprint.w/2-.12,maxX:center.x+footprint.w/2+.12,minZ:center.z-footprint.d/2-.12,maxZ:center.z+footprint.d/2+.12});
+      }
+      if(seatReady){
+
+      const bounds=g.userData.seatBounds;
       if(bounds)obstacles.push({group:g.uuid,minX:center.x+bounds.minX-.15,maxX:center.x+bounds.maxX+.15,minZ:center.z+bounds.minZ-.15,maxZ:center.z+bounds.maxZ+.15});
       for(const [i,anchor] of g.userData.seatAnchors.entries()){
         const pos=g.localToWorld(new THREE.Vector3(anchor.x,anchor.y,anchor.z));
@@ -1085,8 +1121,9 @@ export class SceneManager {
         const sideB={x:pos.x-fz*.78-fx*.15,z:pos.z+fx*.78-fz*.15};
         const approaches=[sideA,sideB].sort((a,b)=>b.z-a.z);
         seats.push({id:g.uuid+':'+i,group:g.uuid,x:pos.x,y:pos.y,z:pos.z,heading:h,approaches});
-      }
-    });
+      }}
+      for(const child of g.children)visit(child);
+    };visit(this.locationGroup);
     return {seats,obstacles};
   }
 
@@ -1114,6 +1151,7 @@ export class SceneManager {
   }
 
   syncUpgrades(levels, changedId = null) {
+    if(changedId)this.pedestrianRevision=(this.pedestrianRevision||0)+1;
     if (!this.streetUpgradeGroups) return;
     for (const [type,groups] of Object.entries(this.streetUpgradeGroups)) {
       const level=levels[type]||0;
@@ -1315,13 +1353,13 @@ export class SceneManager {
     }
     if (this.usesDetailedWorld) {
       this.ownerAvatar.userData.rightArm.rotation.x = Math.sin(this.clock * 2.6) * .22;
-      refreshSkinnedWorkPose(this.ownerAvatar,this.ownerAvatar.userData.rightArm.rotation.x);
+      refreshSkinnedWorkPose(this.ownerAvatar,this.ownerAvatar.userData.rightArm.rotation.x);this.groundCharacter(this.ownerAvatar);
       for (const walker of this.ambientPedestrians) {
         walker.x += dt * walker.direction * .75;
         if (walker.direction > 0 && walker.x > -7.2) walker.x = -11.6;
         if (walker.direction < 0 && walker.x < 6.25) walker.x = 8.6;
         walker.mesh.position.set(walker.x,.07,walker.z); walker.mesh.rotation.y = walker.direction * Math.PI / 2;
-        animateCharacter(walker.mesh,this.clock*6,true);
+        animateCharacter(walker.mesh,this.clock*6,true);this.groundCharacter(walker.mesh);
       }
     }
 

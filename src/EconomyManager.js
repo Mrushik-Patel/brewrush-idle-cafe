@@ -154,10 +154,14 @@ export class EconomyManager {
     return (state.totalServed||0)<orders?'Serve '+orders+' customers':'';
   }
 
-  getCityRequirement(state,index){
-    if(index===highestOpenedLocation(state)+1&&state.locationIndex!==highestOpenedLocation(state))return 'Manage '+LOCATIONS[highestOpenedLocation(state)].name+' first';
+  getCityProgress(state,index){
     const orders=[0,180,1500,6000,18000][index]||0;
     const espresso=[0,10,15,20,25][index]||0;
+    return {orders,espresso,served:Math.max(0,state.totalServed||0),espressoLevel:state.stations.espresso||0,remaining:Math.max(0,orders-(state.totalServed||0))};
+  }
+  getCityRequirement(state,index){
+    if(index===highestOpenedLocation(state)+1&&state.locationIndex!==highestOpenedLocation(state))return 'Manage '+LOCATIONS[highestOpenedLocation(state)].name+' first';
+    const {orders,espresso}=this.getCityProgress(state,index);
     if((state.totalServed||0)<orders)return 'Serve '+orders+' customers';
     if((state.stations.espresso||0)<espresso)return 'Espresso Lv '+espresso;
     return '';
