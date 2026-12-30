@@ -4,6 +4,7 @@ import { CameraController } from './CameraController.js';
 import { buildLocationEnvironment, buildDetailedStationVisual } from './LocationBuilders.js';
 import { buildStreetCartScene, buildStreetStation, finishDetailedStation } from './StreetCartScene.js';
 import { buildDetailedLocation } from './DetailedLocations.js';
+import {buildCityFabric,tickCityFabric} from './CityFabric.js';
 import { buildEmpireDistrict } from './EmpireDistrict.js';
 import { makeOutdoorReflection, loadPhotographicSky, loadUrbanProbe } from './StreetMaterials.js';
 import { makeStreetCharacter } from './StreetCharacter.js';
@@ -355,7 +356,7 @@ export class SceneManager {
     const high=this.quality==='high';
     this.locationGroup.traverse(o=>{if(o.userData.planarWater)o.visible=high;});
     const color=this.scene.fog?.color?.clone()||new THREE.Color(0xa7bcc8);
-    this.scene.fog=high?new THREE.FogExp2(color,.013):new THREE.Fog(color,35,82);
+    this.scene.fog=this.cityFabric?(high?new THREE.FogExp2(color,.007):new THREE.Fog(color,48,130)):(high?new THREE.FogExp2(color,.013):new THREE.Fog(color,35,82));
   }
 
   resize() {
@@ -379,7 +380,7 @@ export class SceneManager {
     this.sunLight.shadow.camera.top = d;
     this.sunLight.shadow.camera.bottom = -d;
     this.sunLight.shadow.bias = -0.0005;
-    this.scene.add(this.sunLight);
+    this.scene.add(this.sunLight,this.sunLight.target);
   }
 
   _buildEnvironment() {
@@ -923,7 +924,7 @@ export class SceneManager {
     this.disposeWorld(this.districtRoot);
     if(this.districtSun?.shadow.map)this.districtSun.shadow.map.dispose();
     this.districtScene=null;this.districtRoot=null;this.districtSun=null;this.districtKind=null;this.districtBuild=null;
-    if(resetCamera)this.cameraCtrl.setStreetLayout(true);
+    if(resetCamera)this.cameraCtrl.setStreetLayout(true,!!this.cityFabric);
   }
 
   applyLocation(loc) {
@@ -947,6 +948,8 @@ export class SceneManager {
       }
       const next=street?buildStreetCartScene():buildDetailedLocation(loc.id);
       this.locationGroup=next.root;
+      this.cityFabric=(street||loc.id==='cozy_cafe')?buildCityFabric({cozy:!street}):null;
+      if(this.cityFabric)this.locationGroup.add(this.cityFabric);
       this.streetCar=next.car;
       this.streetUpgradeGroups=next.upgradeGroups;
       this.kioskMilestones=next.kioskMilestones;
@@ -963,11 +966,13 @@ export class SceneManager {
     this.sunLight.color.setHex(loc.id==='rooftop_cafe'?0xffc794:0xffdfb7);
     this.sunLight.intensity=loc.id==='airport_lounge'?1.74:2.0;
     this.sunLight.position.set(-10,16,11);
+    this.sunLight.target.position.set(0,0,0);
+    Object.assign(this.sunLight.shadow.camera,{left:-12,right:12,top:12,bottom:-12});this.sunLight.shadow.camera.updateProjectionMatrix();
     this.sunLight.shadow.normalBias=.013;
     this.renderer.toneMappingExposure=loc.id==='airport_lounge'?.99:.94;
     this.stationMeshes=this.streetStations;this.stationHitTargets=this.streetHitTargets;
     for(const g of this.stationMeshes.values())finishDetailedStation(g,loc.id);
-    this.cameraCtrl.setStreetLayout(true);
+    this.cameraCtrl.setStreetLayout(true,!!this.cityFabric);
     // The same front service lane is preserved for compatibility with saved
     // stations and the current queue simulation; no agents walk into scenery.
     for(const walker of this.ambientPedestrians)walker.mesh.visible=true;
@@ -1140,7 +1145,7 @@ export class SceneManager {
     window.addEventListener('resize', () => this.resize());
     document.addEventListener('fullscreenchange', () => this.resize());
     this.renderer.domElement.addEventListener('pointerup', (e) => {
-      if (this.cameraCtrl.dragMoved || this.districtScene) return;
+      if (this.cameraCtrl.dragMoved || this.districtScene || (e.pointerType==="mouse"&&e.button!==0)) return;
       const rect = this.renderer.domElement.getBoundingClientRect();
       this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -1169,6 +1174,15 @@ export class SceneManager {
   update(dt) {
     this.clock += dt;
     this.cameraCtrl.update(dt);
+    if(this.cityFabric){
+      tickCityFabric(this.cityFabric,dt,this.cameraCtrl);
+      const t=this.cameraCtrl.target;
+      this.sunLight.target.position.set(t.x,0,t.z);
+      this.sunLight.position.set(t.x-10,16,t.z+11);
+      const radius=THREE.MathUtils.clamp(12/this.cameraCtrl.zoom,12,33);
+      const shadow=this.sunLight.shadow.camera;
+      if(Math.abs(shadow.right-radius)>.25){shadow.left=-radius;shadow.right=radius;shadow.top=radius;shadow.bottom=-radius;shadow.updateProjectionMatrix();}
+    }
     if(this.quality!=='low' && this.locationGroup && this.clock-(this.lastClothTick||0)>.10){
       this.lastClothTick=this.clock;
       this.locationGroup.traverseVisible(o=>{

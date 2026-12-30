@@ -42,3 +42,8 @@
 - Added actual CC0 cast-iron street lamps and a photographed urban HDR reflection probe; improved streetscape materials, curved umbrella fabric and irregular foliage crowns.
 - Replaced procedural customer, employee and ambient pedestrian shells with textured skinned human meshes, original mocap walk/idle and articulated seated/work poses. The old controls remain as safe fallback and the chair/hip position, customer payment, state and saves are unchanged.
 - This is a real-time mobile-oriented visual improvement, not a claim of photorealistic parity with SimCity BuildIt; hardware performance, varied realistic human models and complete venue polish are still open.
+
+### Explorable city fabric and camera
+- Street Cart and Cozy Cafe now sit within one locally rendered 134 × 114 m navigable municipality: connected roads, marked intersections, residential and office blocks, rooftop equipment, public parks, a marked car park, moving neighborhood traffic and planted public space. Existing playable cafe footprint, order routes, seat reservations, purchases, economy and save version remain intact.
+- Added a city overview HUD button, ground-projected pointer/touch panning, pinch zoom, wheel zoom, larger bounded camera travel, more overhead overview framing and a one-tap reset. Other location and empire camera bounds remain appropriate for their layouts. Directional shadows follow the view, and independently batched block geometry switches to lighter matching facades at overview distance.
+- Original geometry and generated facade materials reuse previously licensed cached surface maps and foliage. No extra asset downloads, paid APIs or release. Full city-building economy, photoreal graphical parity and actual Android GPU performance are still open.

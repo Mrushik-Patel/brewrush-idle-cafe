@@ -9,15 +9,22 @@ def route_scene(route):
 def route_game(route):
  r=route.fetch();s=r.text();a='const customerMgr = new CustomerManager(sceneMgr);'
  assert a in s
- route.fulfill(response=r,body=s.replace(a,a+' window.__qaCustomers=customerMgr;window.__qaScene=sceneMgr;window.__qaState=()=>state;'))
+ route.fulfill(response=r,body=s.replace(a,a+' window.__qaCustomers=customerMgr;window.__qaScene=sceneMgr;window.__qaState=()=>state;window.__qaStations=stationMgr;'))
 def shot(p,name):
  n=p.evaluate('window.__qaFrameCount||0');p.evaluate('window.__qaDrawFrame=true');p.wait_for_function('n=>window.__qaFrameCount>n',arg=n,timeout=120000);p.screenshot(path=os.path.join(out,name+'.png'),timeout=120000)
 def serve(p):
- p.wait_for_selector('.order-bubble',timeout=90000);p.locator('.order-bubble').first.click(timeout=30000)
+ before=p.evaluate('window.__qaState().totalServed')
+ p.wait_for_selector('.order-bubble',timeout=120000);p.locator('.order-bubble').first.click(timeout=30000)
  p.wait_for_selector('.station-bar',timeout=30000)
- for _ in range(6):
-  if p.locator('.station-bar:not(.ready)').count():p.locator('.station-bar:not(.ready)').first.click(timeout=10000)
- p.locator('.station-bar.ready').first.click(timeout=30000)
+ for _ in range(10):
+  if p.evaluate('window.__qaState().totalServed')>before:return
+  status=p.evaluate("window.__qaStations.runtime.get('espresso').state")
+  if status=='ready':
+   p.locator('.station-bar.ready').first.click(timeout=30000);return
+  assert status=='preparing',status
+  p.locator('.station-bar:not(.ready)').first.click(timeout=10000)
+  p.wait_for_timeout(120)
+ raise AssertionError('Manual station failed to prepare')
 def verify_seat(p,label):
  before=p.evaluate('window.__qaState().totalServed');serve(p)
  p.wait_for_function('window.__qaCustomers.customers.some(c=>c.state==="seated"&&c.mesh.userData.skinned)',timeout=90000)

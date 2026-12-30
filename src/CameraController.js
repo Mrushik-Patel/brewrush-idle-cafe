@@ -11,6 +11,7 @@ export class CameraController {
     this.zoom = 1.0;
     this.streetLayout = false;
     this.districtLayout=false;
+    this.cityLayout=false;
     this.panelOpen = false;
     this.minZoom = 0.72;
     this.maxZoom = 1.65;
@@ -30,7 +31,7 @@ export class CameraController {
     );
 
     this.orthographicCamera=this.camera;
-    this.perspectiveCamera=new THREE.PerspectiveCamera(35,this.aspect,.4,100);
+    this.perspectiveCamera=new THREE.PerspectiveCamera(35,this.aspect,.4,220);
 
     this.isDragging = false;
     this.dragMoved = false;
@@ -44,6 +45,11 @@ export class CameraController {
   }
 
   _applyFrustum() {
+    if(this.cityLayout){
+      const t=THREE.MathUtils.smoothstep(1-this.zoom,0,.67);
+      this.offset.set(13.7*(1-t*.35),12.5+t*18,20.5*(1-t*.35));
+    }
+    this._clampTarget(this.desiredTarget);
     const h = this.baseFrustum / this.zoom;
     const w = h * this.aspect;
     const shift = this.panelOpen && this.aspect > 1.1 ? w * 0.11 : 0;
@@ -68,8 +74,9 @@ export class CameraController {
   }
 
   _clampTarget(v) {
-    v.x = Math.max(this.bounds.minX, Math.min(this.bounds.maxX, v.x));
-    v.z = Math.max(this.bounds.minZ, Math.min(this.bounds.maxZ, v.z));
+    const margin=this.cityLayout?Math.max(0,(1/this.zoom-1)*this.aspect*2.05):0;
+    v.x = Math.max(this.bounds.minX+margin, Math.min(this.bounds.maxX-margin, v.x));
+    v.z = Math.max(this.bounds.minZ+margin*.65, Math.min(this.bounds.maxZ-margin*.65, v.z));
   }
 
   resize(width, height) {
@@ -81,10 +88,11 @@ export class CameraController {
     this._applyFrustum();
   }
 
-  setStreetLayout(active) {
+  setStreetLayout(active,city=false) {
     this.streetLayout = active;
-    this.districtLayout=false;
-    this.bounds={minX:-4.2,maxX:4.2,minZ:-3.2,maxZ:3.4};
+    this.districtLayout=false;this.cityLayout=city;
+    this.minZoom=city?.33:.72;this.maxZoom=city?2.15:1.65;
+    this.bounds=city?{minX:-43,maxX:43,minZ:-34,maxZ:35}:{minX:-4.2,maxX:4.2,minZ:-3.2,maxZ:3.4};
     this.camera=active?this.perspectiveCamera:this.orthographicCamera;
     if(active)this.offset.set(13.7,12.5,20.5);else this.offset.set(11.5,13,12.5);
     this.resize(this.domElement.clientWidth, this.domElement.clientHeight);
@@ -94,7 +102,7 @@ export class CameraController {
   }
 
   setDistrictLayout(){
-    this.districtLayout=true;this.streetLayout=true;this.panelOpen=false;
+    this.districtLayout=true;this.streetLayout=true;this.cityLayout=false;this.minZoom=.72;this.maxZoom=1.65;this.panelOpen=false;
     this.camera=this.perspectiveCamera;this.offset.set(18,23,22);
     this.bounds={minX:-12,maxX:12,minZ:-8,maxZ:8};
     this.resize(this.domElement.clientWidth,this.domElement.clientHeight);
@@ -125,19 +133,37 @@ export class CameraController {
     this._updateCameraPos();
   }
 
+  _groundPoint(x,y) {
+    const rect=this.domElement.getBoundingClientRect();
+    const ndc=new THREE.Vector2((x-rect.left)/rect.width*2-1,-((y-rect.top)/rect.height*2-1));
+    const ray=new THREE.Raycaster();ray.setFromCamera(ndc,this.camera);
+    return ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3());
+  }
+
+  _pan(from,to) {
+    const old=this._groundPoint(from.x,from.y),next=this._groundPoint(to.x,to.y);
+    if(old&&next&&old.distanceTo(next)<75){
+      this.desiredTarget.x+=old.x-next.x;this.desiredTarget.z+=old.z-next.z;
+      this._clampTarget(this.desiredTarget);
+    }
+  }
+
   _bindEvents() {
     const el = this.domElement;
 
     el.addEventListener('pointerdown', (e) => {
+      if(e.button!==0&&e.pointerType==="mouse")return;
       this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       try{el.setPointerCapture(e.pointerId);}catch{}
       if (this.activePointers.size === 1) {
         this.isDragging = true;
         this.dragMoved = false;
+        this.dragStart={x:e.clientX,y:e.clientY};
         this.lastPointer = { x: e.clientX, y: e.clientY };
       } else if (this.activePointers.size === 2) {
         const pts = [...this.activePointers.values()];
         this.lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        this.lastPinchMid={x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2};this.dragMoved=true;
       }
     });
 
@@ -148,6 +174,7 @@ export class CameraController {
       if (this.activePointers.size === 2) {
         const pts = [...this.activePointers.values()];
         const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        const mid={x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2};if(this.lastPinchMid)this._pan(this.lastPinchMid,mid);this.lastPinchMid=mid;
         if (this.lastPinchDist > 0) {
           const ratio = dist / this.lastPinchDist;
           this.zoom = Math.max(this.minZoom, Math.min(this.maxZoom, this.zoom * ratio));
@@ -159,35 +186,27 @@ export class CameraController {
       }
 
       if (!this.isDragging) return;
-      const dx = e.clientX - this.lastPointer.x;
-      const dy = e.clientY - this.lastPointer.y;
-      if (Math.hypot(dx, dy) > 4) this.dragMoved = true;
-      this.lastPointer = { x: e.clientX, y: e.clientY };
-
-      const panScale = this.baseFrustum / Math.max(220,el.clientHeight) / this.zoom * .8;
-      // Rotate screen drag into isometric ground axes
-      const norm=Math.hypot(this.offset.x,this.offset.z);
-      const rightX=this.offset.z/norm,rightZ=-this.offset.x/norm;
-      const fwdX=this.offset.x/norm,fwdZ=this.offset.z/norm;
-      this.desiredTarget.x -= (dx * rightX + dy * fwdX) * panScale;
-      this.desiredTarget.z -= (dx * rightZ + dy * fwdZ) * panScale;
-      this._clampTarget(this.desiredTarget);
+      const current={x:e.clientX,y:e.clientY};
+      if(!this.dragMoved&&Math.hypot(current.x-this.dragStart.x,current.y-this.dragStart.y)>5)this.dragMoved=true;
+      if(this.dragMoved)this._pan(this.lastPointer,current);
+      this.lastPointer=current;
     });
 
     const endPtr = (e) => {
       this.activePointers.delete(e.pointerId);
-      if (this.activePointers.size < 2) this.lastPinchDist = 0;
+      if (this.activePointers.size < 2) {this.lastPinchDist = 0;this.lastPinchMid=null;}
       if(this.activePointers.size===1){this.lastPointer={...this.activePointers.values().next().value};this.dragMoved=true;}
       if (this.activePointers.size === 0) this.isDragging = false;
     };
     el.addEventListener('pointerup', endPtr);
-    el.addEventListener('pointercancel', endPtr);
+    el.addEventListener('pointercancel', (e)=>{this.dragMoved=true;endPtr(e);});
+    el.addEventListener('lostpointercapture',endPtr);
 
     el.addEventListener(
       'wheel',
       (e) => {
         e.preventDefault();
-        const factor = e.deltaY > 0 ? 0.92 : 1.08;
+        const factor = Math.exp(-THREE.MathUtils.clamp(e.deltaY,-120,120)*.0015);
         this.zoom = Math.max(this.minZoom, Math.min(this.maxZoom, this.zoom * factor));
         this._applyFrustum();
       },

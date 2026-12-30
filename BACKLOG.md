@@ -11,3 +11,6 @@
 - [ ] P6: Android wrapper/manifest/landscape, native lifecycle, notification permission and scheduling, real SDK test ads/billing verification, meaningful shop entitlements, privacy/disclosures, performance/accessibility, regression and signed packaging. No publication without explicit approval.
 
 - Realism acceptance gate remains open: vary skinned person proportions/wardrobes with distinct licensed source models; improve per-city interiors, vehicle/vegetation geometry and natural lighting further; profile real Android GPU memory, frame pacing and thermal load. Current CC0 asset and PBR pass is not a claim of full photorealism.
+
+- [x] P1/P3: expand Street Cart and Cozy Cafe into a navigable city fabric, ground-projected pan, mouse wheel / touch pinch, overview and reset; camera and city rendering browser regression.
+- [ ] P3/P5: connect visible city plots and owned businesses into a single operational logistics/expansion map; city surroundings currently decorative, ownership districts remain separately interactive. Continue realism acceptance and physical Android profiling, without rewriting existing saves.

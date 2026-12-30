@@ -292,6 +292,7 @@ function renderHud() {
   const locIcon = document.getElementById('hud-loc-icon');
   if (locIcon.dataset.location !== loc.id) { locIcon.dataset.location = loc.id; locIcon.innerHTML = locationIcon(loc.id); }
   document.getElementById('hud-loc-name').textContent = loc.name;
+  document.getElementById('btn-city-overview').classList.toggle('hidden',!sceneMgr.cameraCtrl.cityLayout||!!sceneMgr.districtScene);
   document.getElementById('hud-level').textContent = `Lv ${state.level}`;
   const need = state.level * 120;
   document.getElementById('hud-xp-fill').style.width = `${Math.min(100, (state.xp / need) * 100)}%`;
@@ -686,6 +687,13 @@ if(document.fullscreenEnabled && document.documentElement.requestFullscreen){
   });
 }
 
+document.getElementById('btn-city-overview').addEventListener('click', () => {
+  if(!sceneMgr.cameraCtrl.cityLayout||sceneMgr.districtScene)return;
+  audio.playClick();
+  sceneMgr.cameraCtrl.reset();
+  sceneMgr.cameraCtrl.zoom=.36;
+  sceneMgr.cameraCtrl._applyFrustum();
+});
 document.getElementById('btn-cam-reset').addEventListener('click', () => {
   audio.playClick();
   sceneMgr.cameraCtrl.reset();
