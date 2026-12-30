@@ -15,3 +15,9 @@
 - Replaced placeholder street surface textures with offline CC0 photographic albedo and normal maps, added an HDR daylight reflection probe, and improved glass/metal response and directional shadows.
 - Added a perspective management camera, extended the street and background architecture, detailed vehicles, trees, coffee equipment and storefronts. Reworked street characters to adult proportions with articulated limbs. Retained the original legacy location visuals and all gameplay/save IDs.
 - Batched non-interactive static scenery by materials/shadow flags; separate moving objects and upgrade groups remain intact. Native-device performance and photoreal asset/model quality remain review gates.
+
+## 2026-12-30 — P1 café management interface
+
+- Reworked the HUD into compact business resource bars with original coin, gem and cart illustrations; isolated management tool buttons sit alongside the café world instead of one oversized pill. Replaced emoji navigation, row-card art and order bubbles with original shaded café equipment, staff, property, food and tool SVGs. No competitor artwork was copied.
+- Rebuilt the management drawer and consistent settings, Empire, boosts and reward menus using subdued green enamel, pale steel/ivory, brass accents, readable labels, bulk controls, dedicated equipment imagery and clear disabled states. The manager can navigate with physical touch targets, and compact landscape still scrolls without covering the whole scene.
+- Preserved simulation, progression, saved values, prices, location art, ad mocks and existing controls. Added browser UI regression through all five tabs, purchases, settings, four Empire tabs, boost popover, compact landscape and reload. Tested with optional on-demand rendering in software WebGL; real-device performance is not claimed.

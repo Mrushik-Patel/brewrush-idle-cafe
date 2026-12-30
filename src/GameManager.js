@@ -21,6 +21,7 @@ import { PROPERTIES, AI_INVESTORS, FACTORIES } from './empireConfig.js';
 import { EmpireManager } from './EmpireManager.js';
 import { NotificationService } from './NotificationService.js';
 import { AnalyticsService } from './AnalyticsService.js';
+import { uiIcon, stationIcon, locationIcon, staffIcon, propertyIcon } from './UiIcons.js';
 
 const saveMgr = new SaveManager();
 const economy = new EconomyManager();
@@ -283,7 +284,8 @@ function renderHud() {
   document.getElementById('hud-gems').textContent = state.gems;
 
   const loc = economy.getLocation(state);
-  document.getElementById('hud-loc-icon').textContent = loc.icon;
+  const locIcon = document.getElementById('hud-loc-icon');
+  if (locIcon.dataset.location !== loc.id) { locIcon.dataset.location = loc.id; locIcon.innerHTML = locationIcon(loc.id); }
   document.getElementById('hud-loc-name').textContent = loc.name;
   document.getElementById('hud-level').textContent = `Lv ${state.level}`;
   const need = state.level * 120;
@@ -329,6 +331,7 @@ function renderSheetContent() {
 
   bulkEl.classList.toggle('hidden', activeTab !== 'stations');
   document.getElementById('sheet-title').textContent = activeTab.charAt(0).toUpperCase() + activeTab.slice(1);
+  document.getElementById('sheet-subtitle').textContent = ({stations:'Equipment & menu',staff:'Build your café team',upgrades:'Improve your café',cities:'Expand to new locations',shop:'Optional rewards & boosts'})[activeTab] || '';
   wrap.innerHTML = '';
 
   if (activeTab === 'stations') {
@@ -340,7 +343,7 @@ function renderSheetContent() {
       card.className = 'row-card';
       card.innerHTML = `
         <div class="row-left">
-          <div class="row-icon">${st.emoji}</div>
+          <div class="row-icon">${uiIcon(st.id)}</div>
           <div class="row-info">
             <h4>${st.name} ${lvl > 0 ? `Lv ${lvl}` : '(Locked)'}</h4>
             <p>${lvl > 0 ? `$${formatMoney(economy.getStationPrice(st, state))} · ${economy.getStationPrepTime(st, state).toFixed(1)}s` : `Base $${st.basePrice} · ${st.basePrepTime}s`}</p>
@@ -384,7 +387,7 @@ function renderSheetContent() {
       card.className = 'row-card';
       card.innerHTML = `
         <div class="row-left">
-          <div class="row-icon">${def.emoji}</div>
+          <div class="row-icon">${staffIcon(def.id)}</div>
           <div class="row-info">
             <h4>${def.name} (${lvl}/${def.maxLevel})</h4>
             <p>${def.role}</p>
@@ -418,7 +421,7 @@ function renderSheetContent() {
       card.className = 'row-card';
       card.innerHTML = `
         <div class="row-left">
-          <div class="row-icon">${def.emoji}</div>
+          <div class="row-icon">${uiIcon(def.id)}</div>
           <div class="row-info">
             <h4>${def.name} (${lvl}/${def.maxLevel})</h4>
             <p>${def.desc}${sceneMgr.isStreet ? (def.id==='seating'?' · Builds patio furniture':def.id==='decor'?' · Adds landscaping':def.id==='beans'?' · Stock shelf upgrades':' · Boiler equipment upgrades') : ''}</p>
@@ -450,7 +453,7 @@ function renderSheetContent() {
       card.className = 'row-card';
       card.innerHTML = `
         <div class="row-left">
-          <div class="row-icon">${loc.icon}</div>
+          <div class="row-icon">${locationIcon(loc.id)}</div>
           <div class="row-info">
             <h4>${loc.name} · ${loc.multiplier}×</h4>
             <p>${loc.desc}</p>
@@ -493,25 +496,25 @@ function renderSheetContent() {
     });
   } else if (activeTab === 'shop') {
     const items = [
-      { icon: '🎬', title: 'Free Gems', desc: 'Watch mock ad for +15 ◆', btn: 'Watch Ad', cls: 'btn-amber', fn: () => {
+      { icon: 'video', title: 'Free Gems', desc: 'Watch mock ad for +15 ◆', btn: 'Watch Ad', cls: 'btn-amber', fn: () => {
         adService.showRewarded('Free +15 Gems', {
           onReward: () => { state.gems += 15; audio.playBoost(); showToast('+15 ◆ earned!'); saveMgr.save(state); renderAll(); },
         });
       }},
-      { icon: '🚀', title: 'Golden Hour', desc: '30m 2× Profit (20 ◆)', btn: '20 ◆', cls: 'btn-gem', fn: () => {
+      { icon: 'boost', title: 'Golden Hour', desc: '30m 2× Profit (20 ◆)', btn: '20 ◆', cls: 'btn-gem', fn: () => {
         if (state.gems < 20) return showToast('Not enough Gems');
         state.gems -= 20;
         state.boosts.profitEnd = Math.max(Date.now(), state.boosts.profitEnd) + 30 * 60 * 1000;
         audio.playBoost(); showToast('2× Profit extended!'); saveMgr.save(state); renderAll();
       }},
-      { icon: '🚫', title: 'Remove Forced Ads', desc: 'DEV mock purchase ($2.99)', btn: state.noAds ? 'Owned' : '$2.99', cls: 'btn-sage', disabled: state.noAds, fn: () => {
+      { icon: 'shield', title: 'Remove Forced Ads', desc: 'DEV mock purchase ($2.99)', btn: state.noAds ? 'Owned' : '$2.99', cls: 'btn-sage', disabled: state.noAds, fn: () => {
         purchases.purchase('remove_ads', () => { state.noAds = true; audio.playUnlock(); showToast('Mock purchase complete'); saveMgr.save(state); renderAll(); });
       }},
     ];
     items.forEach((it) => {
       const card = document.createElement('div');
       card.className = 'row-card';
-      card.innerHTML = `<div class="row-left"><div class="row-icon">${it.icon}</div><div class="row-info"><h4>${it.title}</h4><p>${it.desc}</p></div></div><button class="btn ${it.cls}" ${it.disabled ? 'disabled' : ''}>${it.btn}</button>`;
+      card.innerHTML = `<div class="row-left"><div class="row-icon">${uiIcon(it.icon)}</div><div class="row-info"><h4>${it.title}</h4><p>${it.desc}</p></div></div><button class="btn ${it.cls}" ${it.disabled ? 'disabled' : ''}>${it.btn}</button>`;
       card.querySelector('button').onclick = it.fn;
       wrap.appendChild(card);
     });
@@ -542,7 +545,11 @@ function syncOverlays() {
     el.classList.toggle('waiting', ov.waiting);
     el.style.left = `${ov.x}px`;
     el.style.top = `${ov.y}px`;
-    if (el.textContent !== ov.emoji) el.textContent = ov.emoji;
+    if (el.dataset.station !== ov.stationId) {
+      el.dataset.station = ov.stationId;
+      el.innerHTML = stationIcon(ov.stationId);
+      el.setAttribute('aria-label', 'Prepare ' + (STATIONS.find(st => st.id === ov.stationId)?.name || 'order'));
+    }
   }
   for (const [id, el] of orderEls.entries()) {
     if (!seenCust.has(id)) {
@@ -571,7 +578,7 @@ function syncOverlays() {
       const ready = ov.state === 'ready';
       el.classList.toggle('ready', ready);
       el.setAttribute('aria-label',ready ? 'Serve order' : 'Speed up preparation');
-      el.innerHTML = ready ? `${ov.emoji} SERVE` : '<span class="station-bar-track"><span class="station-bar-fill"></span></span>';
+      el.innerHTML = ready ? `${stationIcon(ov.id)} SERVE` : '<span class="station-bar-track"><span class="station-bar-fill"></span></span>';
     }
     const fill = el.querySelector('.station-bar-fill');
     if (fill) fill.style.width = `${Math.floor(ov.progress*100)}%`;
@@ -597,13 +604,15 @@ document.querySelectorAll('.nav-btn').forEach((btn) => {
       sceneMgr.cameraCtrl.setPanelOpen(false);
       sheet.classList.add('hidden');
       btn.classList.remove('active');
+      btn.setAttribute('aria-expanded', 'false');
       return;
     }
     activeTab = tab;
     lastSheetSignature = null;
     sceneMgr.cameraCtrl.setPanelOpen(true);
-    document.querySelectorAll('.nav-btn').forEach((b) => b.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach((b) => { b.classList.remove('active'); b.setAttribute('aria-expanded','false'); });
     btn.classList.add('active');
+    btn.setAttribute('aria-expanded','true');
     sheet.classList.remove('hidden');
     renderSheetContent();
   });
@@ -614,7 +623,7 @@ document.getElementById('sheet-close').addEventListener('click', () => {
   lastSheetSignature = null;
   sceneMgr.cameraCtrl.setPanelOpen(false);
   document.getElementById('bottom-sheet').classList.add('hidden');
-  document.querySelectorAll('.nav-btn').forEach((b) => b.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach((b) => { b.classList.remove('active'); b.setAttribute('aria-expanded','false'); });
 });
 
 document.querySelectorAll('.bulk-btn').forEach((b) => {
@@ -839,7 +848,7 @@ function renderEmpireView() {
       card.className = 'row-card';
       card.innerHTML = `
         <div class="row-left">
-          <div class="row-icon">${p.icon}</div>
+          <div class="row-icon">${propertyIcon(p.id)}</div>
           <div class="row-info">
             <h4>${p.name} (${p.floorSpace})</h4>
             <p>${p.type} · +$${formatMoney(p.passiveIncome)}/s passive · ${p.trafficBonus}× traffic</p>
@@ -884,7 +893,7 @@ function renderEmpireView() {
       card.className = 'row-card';
       card.innerHTML = `
         <div class="row-left">
-          <div class="row-icon">${inv.icon}</div>
+          <div class="row-icon">${uiIcon('manager')}</div>
           <div class="row-info">
             <h4>${inv.name} (${inv.equityPct}% equity)</h4>
             <p>${inv.desc} · $${formatMoney(inv.investment)} virtual capital</p>
@@ -929,7 +938,7 @@ function renderEmpireView() {
       card.className = 'row-card';
       card.innerHTML = `
         <div class="row-left">
-          <div class="row-icon">${f.icon}</div>
+          <div class="row-icon">${uiIcon('factory')}</div>
           <div class="row-info">
             <h4>${f.name} ${lvl > 0 ? `Lv ${lvl}` : '(Locked)'}</h4>
             <p>${f.desc} · Net +$${formatMoney(net)}/s</p>

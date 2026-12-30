@@ -13,3 +13,5 @@
 - `index.html` — pre-existing Google Fonts references Fredoka and Plus Jakarta Sans; local fallback fonts available. Verify distribution/embedding terms before bundling native local fonts.
 - `src/AudioManager.js` — existing procedural Web Audio. No newly generated audio or third-party audio assets in this slice.
 - Existing legacy project art and backups retained. Provenance beyond code metadata not independently established; audit before importing/distributing any external assets.
+
+- `assets/ui/icons.svg` — original internally authored vector artwork for BrewRush management controls, currency, detailed food, café equipment and other tools; no external icon pack or competitor assets. Locally bundled, no network dependency.

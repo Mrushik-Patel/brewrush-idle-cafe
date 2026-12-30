@@ -10,6 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./interface.css" />
   <script type="importmap">
     {
       "imports": {
@@ -27,23 +28,25 @@
   <header id="hud-top">
     <div class="hud-group">
       <div class="pill cash-pill">
-        <span class="coin-dot">$</span>
+        <span class="coin-dot"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#coin"></use></svg></span>
         <div class="pill-col">
+          <span class="resource-label">Cash</span>
           <span class="pill-main" id="hud-cash">25</span>
           <span class="pill-sub" id="hud-rate">+0/s</span>
         </div>
       </div>
 
       <div class="pill gem-pill" title="Brew Gems">
-        <span class="gem-dot">◆</span>
-        <span class="pill-main" id="hud-gems">15</span>
+        <span class="gem-dot"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#gem"></use></svg></span>
+        <div class="pill-col"><span class="resource-label">Gems</span><span class="pill-main" id="hud-gems">15</span></div>
       </div>
     </div>
 
     <div class="hud-group hud-center">
       <div class="pill cafe-pill">
-        <span id="hud-loc-icon">☕</span>
+        <span id="hud-loc-icon"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#cart"></use></svg></span>
         <div class="pill-col">
+          <span class="resource-label">BrewRush · Location</span>
           <span class="pill-main" id="hud-loc-name">Street Cart</span>
           <div class="mini-bar"><div class="mini-bar-fill" id="hud-xp-fill"></div></div>
         </div>
@@ -52,9 +55,9 @@
     </div>
 
     <div class="hud-group">
-      <button id="btn-empire" class="btn btn-amber" style="border-radius:999px;padding:7px 12px;" title="Open Empire View">🌐 Empire</button>
-      <button id="btn-cam-reset" class="circle-btn" title="Reset Camera" aria-label="Reset Camera">⌖</button>
-      <button id="btn-settings" class="circle-btn" title="Settings" aria-label="Settings">⚙️</button>
+      <button id="btn-empire" class="btn btn-cream empire-button" title="Open Empire View"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#empire"></use></svg><span>Empire</span></button>
+      <button id="btn-cam-reset" class="circle-btn" title="Reset Camera" aria-label="Reset Camera"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#camera"></use></svg></button>
+      <button id="btn-settings" class="circle-btn" title="Settings" aria-label="Settings"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#gear"></use></svg></button>
     </div>
   </header>
 
@@ -67,7 +70,7 @@
   <!-- Single Compact Optional Boost Button (no ad clutter) -->
   <div id="boost-fab-wrap">
     <button id="btn-boost-fab" class="boost-fab" title="Boosts">
-      <span>⚡</span>
+      <svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#boost"></use></svg>
       <span id="boost-fab-text">Boost</span>
     </button>
     <div id="boost-popover" class="boost-popover hidden">
@@ -80,7 +83,7 @@
   <!-- Bottom Sheet (collapsible) -->
   <section id="bottom-sheet" class="bottom-sheet hidden" aria-label="Management Drawer">
     <div class="sheet-header">
-      <h2 id="sheet-title">Stations</h2>
+      <div class="sheet-heading"><span class="sheet-kicker">CAFÉ MANAGEMENT</span><h2 id="sheet-title">Stations</h2><p id="sheet-subtitle">Equipment &amp; menu</p></div>
       <div class="sheet-header-right">
         <div id="bulk-toggle" class="bulk-toggle">
           <button class="bulk-btn active" data-bulk="1">×1</button>
@@ -96,17 +99,17 @@
 
   <!-- Bottom 5-Tab Navigation -->
   <nav id="bottom-nav" aria-label="Main Navigation">
-    <button class="nav-btn" data-tab="stations"><span>☕</span><small>Stations</small></button>
-    <button class="nav-btn" data-tab="staff"><span>🧑‍🍳</span><small>Staff</small><i class="dot hidden" id="dot-staff"></i></button>
-    <button class="nav-btn" data-tab="upgrades"><span>⬆️</span><small>Upgrades</small><i class="dot hidden" id="dot-upgrades"></i></button>
-    <button class="nav-btn" data-tab="cities"><span>🏙️</span><small>Cities</small></button>
-    <button class="nav-btn" data-tab="shop"><span>🛍️</span><small>Shop</small></button>
+    <button class="nav-btn" data-tab="stations" aria-expanded="false"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#espresso"></use></svg><small>Stations</small></button>
+    <button class="nav-btn" data-tab="staff" aria-expanded="false"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#staff"></use></svg><small>Staff</small><i class="dot hidden" id="dot-staff"></i></button>
+    <button class="nav-btn" data-tab="upgrades" aria-expanded="false"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#upgrades"></use></svg><small>Upgrades</small><i class="dot hidden" id="dot-upgrades"></i></button>
+    <button class="nav-btn" data-tab="cities" aria-expanded="false"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#cities"></use></svg><small>Cities</small></button>
+    <button class="nav-btn" data-tab="shop" aria-expanded="false"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#shop"></use></svg><small>Shop</small></button>
   </nav>
 
   <!-- Offline Earnings Modal -->
   <div id="modal-offline" class="modal hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
-      <div class="modal-icon">🌙</div>
+      <div class="modal-icon"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#moon"></use></svg></div>
       <h2>Welcome Back!</h2>
       <p>Your staff earned cash while you were away (<strong id="offline-time">0m</strong>).</p>
       <div class="reward-box" id="offline-amount">+$0</div>
@@ -120,7 +123,7 @@
   <!-- Daily Reward Modal -->
   <div id="modal-daily" class="modal hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
-      <div class="modal-icon">🎁</div>
+      <div class="modal-icon"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#gift"></use></svg></div>
       <h2>Daily Login Reward</h2>
       <p id="daily-desc">Day 1 Streak Bonus</p>
       <div class="reward-box" id="daily-reward-text">+$100 · +5 ◆</div>
@@ -161,7 +164,7 @@
         </div>
         <div class="setting-row"><span>Reset Progress</span><button id="btn-reset-save" class="btn btn-danger">Reset</button></div>
       </div>
-      <p class="ver-note">BrewRush: Idle Cafe v2.0 · Orthographic 3D</p>
+      <p class="ver-note">BrewRush: Idle Cafe v2.0 · 3D simulation</p>
       <button id="btn-settings-close" class="btn btn-cream full">Done</button>
     </div>
   </div>
@@ -170,7 +173,7 @@
   <div id="modal-empire" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="empire-title">
     <div class="modal-card empire-modal">
       <div class="sheet-header">
-        <h2 id="empire-title">🌐 Global Empire</h2>
+        <h2 id="empire-title"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#empire"></use></svg> Global Empire</h2>
         <button id="btn-empire-close" class="circle-btn sm-btn" aria-label="Close Empire View">✕</button>
       </div>
       <div class="empire-tabs">
@@ -185,7 +188,7 @@
 
   <!-- Rotate Device Overlay (Portrait Browser Guard) -->
   <div id="rotate-device-overlay" aria-live="polite">
-    <div class="rot-icon">📱</div>
+    <div class="rot-icon"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#phone"></use></svg></div>
     <h2>Rotate to Landscape</h2>
     <p>BrewRush: Idle Cafe is designed for horizontal landscape gameplay.</p>
   </div>
