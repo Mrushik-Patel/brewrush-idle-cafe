@@ -56,3 +56,11 @@ test('double reward and failed claim use the same durable transaction',()=>{
   assert.equal(mgr.claimOfflineReward(s,2),null);assert.equal(s.cash,100);assert.equal(s.pendingOfflineReward.amount,50);
   globalThis.localStorage.setItem=write;s=mgr.claimOfflineReward(s,2);assert.equal(s.cash,200);assert.equal(mgr.load().pendingOfflineReward,null);
 });
+
+test('offline served credit persists and claims once, not multiplied by double cash',()=>{
+ const {mgr}=setup();let s=createDefaultState();s.cash=100;s.totalServed=1050;mgr.save(s);
+ s=mgr.stageOfflineReward(s,{eligible:true,amount:1000,elapsedSec:3600,customersServed:120});s=mgr.load();
+ assert.equal(s.totalServed,1050);assert.equal(s.pendingOfflineReward.customersServed,120);
+ s=mgr.claimOfflineReward(s,2);assert.equal(s.cash,2100);assert.equal(s.totalServed,1170);assert.equal(mgr.load().totalServed,1170);
+ assert.equal(mgr.claimOfflineReward(s,1),null);
+});

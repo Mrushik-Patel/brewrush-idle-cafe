@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 
 // Offline, cached PBR surface maps. No live asset API at runtime.
-const sizes={brick:1.4,asphalt:2,paving:1.8,wood:1.5,roof:2.6,grass:15,sand:12};
-const rough={brick:.92,asphalt:.96,paving:.85,wood:.72,roof:.80,grass:.98,sand:.96};
-const baseColors={brick:0xaa8f79,asphalt:0xc4d0df,paving:0xf1f2f0,wood:0xf5e8cb,roof:0xe8c5a9,grass:0xb5df93,sand:0xffffff};
+const sizes={brick:1.4,asphalt:2,paving:1.8,wood:1.5,roof:2.6,grass:15,sand:12,plaster:2,marble:2,lawn:2};
+const rough={brick:.92,asphalt:.96,paving:.85,wood:.72,roof:.80,grass:.98,sand:.96,plaster:.92,marble:.52,lawn:.92};
+const baseColors={brick:0xaa8f79,asphalt:0xc4d0df,paving:0xf1f2f0,wood:0xf5e8cb,roof:0xe8c5a9,grass:0xb5df93,sand:0xffffff,plaster:0xffffff,marble:0xffffff,lawn:0xd4fcb0};
 const loader=new THREE.TextureLoader(), textures=new Map(), mats=new Map();
 export const streetMaterialLoads=[];
 function texture(name,kind){
@@ -21,7 +21,12 @@ export function streetMaterial(name, color=baseColors[name]){
   const key=name+':'+color;
   if(mats.has(key))return mats.get(key);
   const mat=new THREE.MeshStandardMaterial({color,map:texture(name,'albedo'),normalMap:texture(name,'normal'),normalScale:new THREE.Vector2(.42,.42),roughness:rough[name],metalness:0});
-  if(name==='asphalt')mat.color.setRGB(3.2,3.55,4.10);
+  if(name==='asphalt')mat.color.setRGB(2.9,3.7,5.0);
+  if(['plaster','marble','lawn'].includes(name)){
+    mat.roughnessMap=texture(name,'roughness');mat.roughness=1;
+    mat.normalScale.setScalar(name==='marble'?.22:.34);
+    if(name==='lawn')mat.color.setRGB(1.12,1.22,.86);
+  }
   mat.userData.sharedStreetAsset=true;mat.userData.worldMeters=sizes[name];mats.set(key,mat);return mat;
 }
 export function worldUV(geometry,meter){

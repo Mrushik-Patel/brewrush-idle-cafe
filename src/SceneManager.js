@@ -281,7 +281,7 @@ export class SceneManager {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = 1.06;
     container.appendChild(this.renderer.domElement);
 
@@ -362,12 +362,12 @@ export class SceneManager {
       THREE.MathUtils.smoothstep(Math.sin(this.clock/180-1.2),.15,.94):0;
     this.lightingBlend=THREE.MathUtils.lerp(this.lightingBlend||0,target,Math.min(1,dt*1.7));
     const night=this.lightingBlend;
-    this.hemi.intensity=THREE.MathUtils.lerp(.78,.40,night);
+    this.hemi.intensity=THREE.MathUtils.lerp(.82,.40,night);
     this.hemi.color.setHex(0xd2eaff).lerp(new THREE.Color(0x526a9c),night);
-    this.sunLight.intensity=THREE.MathUtils.lerp(2.35,.13,night);
-    this.sunLight.color.setHex(0xffefdb).lerp(new THREE.Color(0x9fb9ea),night);
+    this.sunLight.intensity=THREE.MathUtils.lerp(2.25,.13,night);
+    this.sunLight.color.setHex(0xfff6e6).lerp(new THREE.Color(0x9fb9ea),night);
     this.scene.environmentIntensity=THREE.MathUtils.lerp(.75,.14,night);
-    this.renderer.toneMappingExposure=THREE.MathUtils.lerp(1.05,1.05,night);
+    this.renderer.toneMappingExposure=THREE.MathUtils.lerp(.96,1.05,night);
     this.scene.background=night>.72?new THREE.Color(0x17263c):(this.streetSky||new THREE.Color(0xa7bcc8));
     if(this.scene.fog)this.scene.fog.color.setHex(0xa7bcc8).lerp(new THREE.Color(0x27374e),night);
     const shell=this.locationGroup.getObjectByName('cozy_architecture');

@@ -10,8 +10,8 @@ const P={stone:0xb7b1a5,metal:0x464a48,pavement:0xbeb9ae,paint:0xd8d7cc};
 function random(seed){return ()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};}
 function building(g,k,x,z,w,d,floors,style,seed){
   const rand=random(seed),h=2.8+floors*2.56;
-  const limestone=streetMaterial('paving',0xc7c1b2);
-  const brick=streetMaterial('brick',style===1?0xb0a99f:0xbdb3a1);
+  const limestone=streetMaterial('plaster',0xe3edf1);
+  const brick=streetMaterial('brick',style===1?0xcebda5:0xbdb3a1);
   const wall=style===0?limestone:style===1?brick:k.mat(0xbac2bd,.81);
   const trim=k.mat(style===1?0xb5ab9c:0x929b93,.79);
   const glass=k.mat(style===2?0x537e9a:0x47748a,.22,.48);
@@ -113,7 +113,7 @@ function cityTree(g,k,x,z,s,seed){
   k.cyl(g,.075*s,.15*s,2.0*s,x,1*s,z,0x68604d,9);
   for(let j=0;j<n;j++){const a=rand()*Math.PI*2,p=rand()*2-1,r=Math.cbrt(rand())*Math.sqrt(1-p*p);
     o.position.set(x+Math.cos(a)*r*1.16*s,2.26*s+p*.94*s,z+Math.sin(a)*r*1.03*s);
-    o.rotation.set(rand()*Math.PI,rand()*Math.PI*2,rand()*Math.PI*2);o.scale.setScalar(.55+rand()*.66);o.updateMatrix();m.setMatrixAt(j,o.matrix);m.setColorAt(j,new THREE.Color().setHSL(.25+rand()*.05,.14,.56+rand()*.30));}
+    o.rotation.set(rand()*Math.PI,rand()*Math.PI*2,rand()*Math.PI*2);o.scale.setScalar(.55+rand()*.66);o.updateMatrix();m.setMatrixAt(j,o.matrix);m.setColorAt(j,new THREE.Color().setHSL(.235+rand()*.055,.35,.60+rand()*.33));}
   m.castShadow=true;m.receiveShadow=true;g.add(m);
 }
 function block(root,k,{x,z,w,d,style,seed,park=false}){
@@ -122,7 +122,7 @@ function block(root,k,{x,z,w,d,style,seed,park=false}){
   for(const xx of [-w/2,w/2])k.box(g,.15,.16,d,x+xx,.018,z,P.stone,false);
   for(const zz of [-d/2,d/2])k.box(g,w,.16,.15,x,.018,z+zz,P.stone,false);
   if(park){
-    k.box(g,w-2,.07,d-2,x,.11,z,streetMaterial('grass'),false);
+    k.box(g,w-2,.07,d-2,x,.11,z,streetMaterial('lawn'),false);
     k.box(g,w-1.8,.033,1.55,x,.16,z,streetMaterial('paving'),false);
     k.box(g,1.35,.033,d-1.8,x,.16,z,streetMaterial('paving'),false);
     for(const dx of [-.32,.32])for(const dz of [-.32,.32])cityTree(g,k,x+w*dx,z+d*dz,1.24,seed+Math.round(dx*100+dz*500));
@@ -154,7 +154,7 @@ function block(root,k,{x,z,w,d,style,seed,park=false}){
 export function buildCityFabric({cozy=false}={}){
   const root=new THREE.Group(),k=kit();root.name='continuous_city';root.userData.cityBounds=WORLD;
   // This base extends below the existing playable block, never above it.
-  k.box(root,170,.30,154,0,-.39,0,streetMaterial('grass'),false);
+  k.box(root,170,.30,154,0,-.39,0,streetMaterial('lawn'),false);
   const streets=new THREE.Group();streets.name='city-roads';root.add(streets);
   // Arterials continue beyond the existing café road, avoiding grade changes.
   for(const x of ROAD_X)k.box(streets,5.5,.09,114,x,-.015,0,streetMaterial('asphalt'),false);
@@ -207,7 +207,7 @@ export function buildCityFabric({cozy=false}={}){
   }
   // A street corner planting bed, paths and trees give the otherwise bare
   // pavement real land use, while remaining away from the customer queue.
-  k.box(plaza,7.2,.16,5.2,-18.2,.095,1.0,streetMaterial('grass'),false);
+  k.box(plaza,7.2,.16,5.2,-18.2,.095,1.0,streetMaterial('lawn'),false);
   for(const z of [-1.63,3.63])k.box(plaza,7.4,.18,.18,-18.2,.095,z,P.stone,false);
   for(const x of [-21.88,-14.52])k.box(plaza,.18,.18,5.40,x,.095,1.0,P.stone,false);
   k.box(plaza,1.2,.035,5.1,-18.2,.20,1.0,streetMaterial('paving'),false);

@@ -337,5 +337,164 @@
     "sha256": "b1a97aca03ffd8549039472c08db6d6a7e839e4eecf030234d31eef00321545e",
     "bytes": 131072,
     "modifications": "1024x512 Radiance HDR decoded; averaged in linear light to 256x128 RGBE pixel data, preserving dynamic range."
+  },
+  {
+    "key": "plaster",
+    "asset": "white_plaster_02",
+    "title": "White Plaster 02",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "dimensions": [
+      1000,
+      1000
+    ],
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/white_plaster_02",
+    "files": [
+      {
+        "kind": "albedo",
+        "filename": "plaster-albedo.webp",
+        "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_plaster_02/white_plaster_02_diff_1k.jpg",
+        "original_md5": "7b10c2686bcfd76d1f309a20fd06b57e",
+        "sha256": "d753db58f4e5b768f12b04b133a8ba3ee66d3c1d0a094b5da4f1ce059f14a180",
+        "size": 6110,
+        "resolution": [
+          512,
+          512
+        ],
+        "processing": "Diffuse scan color-normalized to clean pale architectural finish or maintained green lawn; underlying texture detail and independent normal/roughness maps retained."
+      },
+      {
+        "kind": "normal",
+        "filename": "plaster-normal.webp",
+        "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_plaster_02/white_plaster_02_nor_gl_1k.jpg",
+        "original_md5": "55fc03203ebf1dc703a380fde93ff502",
+        "sha256": "c93dfbfd971224876a45892fb432a0ddd6eee7dc3047489304a49907141017bf",
+        "size": 38692,
+        "resolution": [
+          512,
+          512
+        ]
+      },
+      {
+        "kind": "roughness",
+        "filename": "plaster-roughness.webp",
+        "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_plaster_02/white_plaster_02_rough_1k.jpg",
+        "original_md5": "8b28f263360b8c4ddbdc4f7c650c4eeb",
+        "sha256": "b4fead4a99b170e7d649272af0554afdc1eb466f40859cb5231ff66669657bf7",
+        "size": 10860,
+        "resolution": [
+          512,
+          512
+        ]
+      }
+    ]
+  },
+  {
+    "key": "marble",
+    "asset": "marble_tiles_02",
+    "title": "Marble Tiles 02",
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "dimensions": [
+      1848.1833934783936,
+      1848.1833934783936
+    ],
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/marble_tiles_02",
+    "files": [
+      {
+        "kind": "albedo",
+        "filename": "marble-albedo.webp",
+        "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/marble_tiles_02/marble_tiles_02_diff_1k.jpg",
+        "original_md5": "83278ed09b98624744e2fd8d07cf3cff",
+        "sha256": "93e486cdbc86c0f7925edae5f5f8d4474e7e87c4aba64a80b315f6a72a1ec93c",
+        "size": 29020,
+        "resolution": [
+          512,
+          512
+        ],
+        "processing": "Diffuse scan color-normalized to clean pale architectural finish or maintained green lawn; underlying texture detail and independent normal/roughness maps retained."
+      },
+      {
+        "kind": "normal",
+        "filename": "marble-normal.webp",
+        "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/marble_tiles_02/marble_tiles_02_nor_gl_1k.jpg",
+        "original_md5": "c4b75c96ccaaee7a7fb4550197af2322",
+        "sha256": "85db7e21435311f74580ddc77e9f268b9609fab012475f67218aac286e174ef6",
+        "size": 2132,
+        "resolution": [
+          512,
+          512
+        ]
+      },
+      {
+        "kind": "roughness",
+        "filename": "marble-roughness.webp",
+        "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/marble_tiles_02/marble_tiles_02_rough_1k.jpg",
+        "original_md5": "5a9f4f02f8731e506e14e271a86e9544",
+        "sha256": "77f57c957bd7140ad1c18b4c66ae1cd33952cc44662e2c54b729489196b8d9fd",
+        "size": 26918,
+        "resolution": [
+          512,
+          512
+        ]
+      }
+    ]
+  },
+  {
+    "key": "lawn",
+    "asset": "leafy_grass",
+    "title": "Leafy Grass",
+    "authors": {
+      "Charlotte Baglioni": "All"
+    },
+    "dimensions": [
+      2000,
+      2000
+    ],
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/leafy_grass",
+    "files": [
+      {
+        "kind": "albedo",
+        "filename": "lawn-albedo.webp",
+        "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leafy_grass/leafy_grass_diff_1k.jpg",
+        "original_md5": "0dbc071e91d6905edfcfbe8eb785a1ab",
+        "sha256": "24ec9624a4a15309cd78add3a44b4c5b701f50f2b6238d8b881fb74def5e1b26",
+        "size": 55902,
+        "resolution": [
+          512,
+          512
+        ],
+        "processing": "Diffuse scan color-normalized to clean pale architectural finish or maintained green lawn; underlying texture detail and independent normal/roughness maps retained."
+      },
+      {
+        "kind": "normal",
+        "filename": "lawn-normal.webp",
+        "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leafy_grass/leafy_grass_nor_gl_1k.jpg",
+        "original_md5": "8279e096e204ea326d57a318869f99df",
+        "sha256": "2f32496e7a0d362ae6fba6fe1ebfbe32786c3f7040966dfda91e06281888c0da",
+        "size": 138984,
+        "resolution": [
+          512,
+          512
+        ]
+      },
+      {
+        "kind": "roughness",
+        "filename": "lawn-roughness.webp",
+        "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leafy_grass/leafy_grass_rough_1k.jpg",
+        "original_md5": "05f6bb1383e12b327727d313c5899cf2",
+        "sha256": "f390c9894052ead5e22b0a523dbc7f52e0ba4f334318a8653cd77285314bb788",
+        "size": 9610,
+        "resolution": [
+          512,
+          512
+        ]
+      }
+    ]
   }
 ]

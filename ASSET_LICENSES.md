@@ -36,3 +36,6 @@ All four models below are independently verified CC0 on their respective origina
 - Steel Frame Shelves 02 — James Ray Cock, https://polyhaven.com/a/steel_frame_shelves_02
 - Dining Chair 02 — James Ray Cock, https://polyhaven.com/a/dining_chair_02
 - Round Wooden Table 01 — Ulan Cabanilla, https://polyhaven.com/a/round_wooden_table_01
+
+### V8.2 bright architectural and landscape materials
+New scans individually verified CC0 from Poly Haven: White Plaster 02 (Rob Tuytel, https://polyhaven.com/a/white_plaster_02), Marble Tiles 02 (Amal Kumar, https://polyhaven.com/a/marble_tiles_02), Leafy Grass (Charlotte Baglioni, https://polyhaven.com/a/leafy_grass). Original MD5 and processed maps/SHA-256 in assets/materials/manifest.json. Source diffuse color normalized toward clean pale architectural surfaces or maintained green grass; independent normal and roughness maps preserved. All files offline and 512 px; no paid API.

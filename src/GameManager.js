@@ -320,7 +320,7 @@ function sheetSignature() {
   if (activeTab === 'stations') data = STATIONS.map(st => {
     const lvl = state.stations[st.id] || 0;
     const bulk = economy.getBulkUpgrade(st,lvl,bulkMode,state.cash,economy.getStationLimit(state));
-    return [lvl,bulk.count,bulk.cost,canAfford(bulk.cost),economy.getStationUnlockRequirement(st,state),economy.getStationPrice(st,state),economy.getStationPrepTime(st,state)];
+    return [lvl,bulk.count,bulk.cost,canAfford(bulk.cost),economy.getStationLimit(state),economy.getStationCapMessage(state),economy.getStationUnlockRequirement(st,state),economy.getStationPrice(st,state),economy.getStationPrepTime(st,state)];
   });
   if (activeTab === 'staff') data = STAFF_DEFS.map(d=>[state.staff[d.id]||0,canAfford(economy.getStaffCost(d,state.staff[d.id]||0)),economy.getStaffRequirement(d,state.staff[d.id]||0,state)]);
   if (activeTab === 'upgrades') data = UPGRADE_DEFS.map(d=>[state.upgrades[d.id]||0,canAfford(economy.getUpgradeCost(d,state.upgrades[d.id]||0)),economy.getUpgradeRequirement(d,state.upgrades[d.id]||0,state)]);
@@ -339,7 +339,7 @@ function renderSheetContent() {
 
   bulkEl.classList.toggle('hidden', activeTab !== 'stations');
   document.getElementById('sheet-title').textContent = activeTab.charAt(0).toUpperCase() + activeTab.slice(1);
-  const buildNext=[2,5,10,18,25,40,60,85].find(n=>n>(state.stations.espresso||0));
+  const buildNext=(state.locationIndex===1?[2,5,10,18,25,40,45,50,55,60]:[2,5,10,18,25,40,60,85]).find(n=>n>(state.stations.espresso||0));
   document.getElementById('sheet-subtitle').textContent = ({stations:buildNext?'Next construction: Espresso Lv '+buildNext:'Fully developed equipment',staff:'Build your café team',upgrades:'Improve your café',cities:'Expand to new locations',shop:'Optional rewards & boosts'})[activeTab] || '';
   wrap.innerHTML = '';
 
@@ -348,6 +348,7 @@ function renderSheetContent() {
       const lvl = state.stations[st.id] || 0;
       const bulk = economy.getBulkUpgrade(st, lvl, bulkMode, state.cash,economy.getStationLimit(state));
       const requirement=economy.getStationUnlockRequirement(st,state);
+      const capText=bulk.capped?economy.getStationCapMessage(state):'';
       const canBuy = !requirement && !bulk.capped && state.cash >= bulk.cost;
       const card = document.createElement('div');
       card.className = 'row-card';
@@ -356,7 +357,7 @@ function renderSheetContent() {
           <div class="row-icon">${uiIcon(st.id)}</div>
           <div class="row-info">
             <h4>${st.name} ${lvl > 0 ? `Lv ${lvl}` : '(Locked)'}</h4>
-            <p>${lvl > 0 ? `$${formatMoney(economy.getStationPrice(st, state))} · ${economy.getStationPrepTime(st, state).toFixed(1)}s` : `Base $${st.basePrice} · ${st.basePrepTime}s`}${requirement?' · '+requirement:''}</p>
+            <p>${lvl > 0 ? `$${formatMoney(economy.getStationPrice(st, state))} · ${economy.getStationPrepTime(st, state).toFixed(1)}s` : `Base $${st.basePrice} · ${st.basePrepTime}s`}${requirement?' · '+requirement:''}${capText?' · '+capText:''}</p>
           </div>
         </div>
         <button class="btn ${bulk.isUnlock ? 'btn-amber' : 'btn-sage'}" ${canBuy ? '' : 'disabled'}>
@@ -778,6 +779,7 @@ function checkOffline() {
   if (!pending) return;
   document.getElementById('offline-time').textContent = formatDuration(pending.elapsedSec);
   document.getElementById('offline-amount').textContent = `+$${formatMoney(pending.amount)}`;
+  const credit=document.getElementById('offline-customers');credit.textContent=pending.customersServed?('+'+pending.customersServed+' customers served while away (same for 1× or 2×)'):'';credit.classList.toggle('hidden',!pending.customersServed);
   document.getElementById('modal-offline').classList.remove('hidden');
 }
 function collectOffline(multiplier) {

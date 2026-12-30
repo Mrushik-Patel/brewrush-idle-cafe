@@ -128,7 +128,7 @@ export class SaveManager {
   stageOfflineReward(state, result) {
     if (validPendingReward(state.pendingOfflineReward)) return state;
     if (!result.eligible || !Number.isFinite(result.amount) || result.amount <= 0) return state;
-    const next = { ...state, pendingOfflineReward: { id: 'offline:' + state.lastSaveTs, amount: result.amount, elapsedSec: result.elapsedSec } };
+    const next = { ...state, pendingOfflineReward: { id: 'offline:' + state.lastSaveTs, amount: result.amount, elapsedSec: result.elapsedSec, customersServed: Math.max(0,Math.min(5000,Math.floor(Number(result.customersServed)||0))) } };
     return this.save(next) ? next : state;
   }
 
@@ -137,7 +137,8 @@ export class SaveManager {
     if (!validPendingReward(reward) || ![1, 2].includes(multiplier)) return null;
     const cash = state.cash + reward.amount * multiplier;
     if (!Number.isFinite(cash)) return null;
-    const next = { ...state, cash, pendingOfflineReward: null };
+    const served=Math.max(0,Math.min(5000,Math.floor(Number(reward.customersServed)||0)));
+    const next = { ...state, cash, totalServed: (state.totalServed||0)+served, pendingOfflineReward: null };
     return this.save(next) ? next : null;
   }
 

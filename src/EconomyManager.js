@@ -102,11 +102,30 @@ export class EconomyManager {
     return 3 + (state.staff.cashier || 0) + (state.upgrades.seating || 0);
   }
 
-  getStationLimit(state){return [25,40,60,85,120][Math.min(4,state.locationIndex||0)];}
+  getStationCapacity(state){
+    const city=Math.min(4,state.locationIndex||0),served=state.totalServed||0;
+    // Intermediate capacity permits create tangible investments between the
+    // much longer city gates; legacy levels/earnings are never reduced.
+    const tiers=[
+      [[0,25],[90,28],[150,30]],
+      [[0,40],[500,45],[750,50],[1000,55],[1250,60]],
+      [[0,65],[2200,70],[3000,75],[4000,80],[5000,85]],
+      [[0,90],[8000,95],[10000,100],[12500,110],[15000,120]],
+      [[0,125],[22000,130],[27000,140],[35000,150],[45000,160]]
+    ][city];
+    const current=tiers.filter(([n])=>served>=n).at(-1)||tiers[0];
+    const next=tiers.find(([n])=>served<n)||null;
+    return {limit:current[1],nextOrders:next?.[0]??null,nextLimit:next?.[1]??null};
+  }
+  getStationLimit(state){return this.getStationCapacity(state).limit;}
+  getStationCapMessage(state){
+    const cap=this.getStationCapacity(state);
+    return cap.nextOrders!==null?'Serve '+cap.nextOrders+' for Lv '+cap.nextLimit:(state.locationIndex>=4?'Maximum capacity reached':'Next location unlocks capacity');
+  }
 
   getStationUnlockRequirement(station,state){
     if((state.stations[station.id]||0)>0)return '';
-    const rules={iced_latte:[10,2,0],croissant:[35,5,0],matcha:[100,10,0],frappe:[220,12,1],desserts:[600,15,2]};
+    const rules={iced_latte:[10,2,0],croissant:[35,5,0],matcha:[100,10,0],frappe:[220,12,1],desserts:[950,25,1]};
     const r=rules[station.id];if(!r)return '';
     if((state.locationIndex||0)<r[2])return 'Open '+LOCATIONS[r[2]].name;
     if((state.totalServed||0)<r[0])return 'Serve '+r[0]+' customers';
@@ -116,9 +135,9 @@ export class EconomyManager {
 
   getStaffRequirement(def,level,state){
     if(level>=def.maxLevel)return '';
-    const stages=[0,35,100,220,400,700,1100,1700,2500,3500];
+    const stages=[0,35,100,220,400,700,900,1200,2500,3500];
     const offset=({barista:0,waiter:25,cashier:40,manager:100})[def.id]||0;
-    const city=Math.min(4,Math.floor(level/3));
+    const city=level<3?0:level<8?1:Math.min(4,Math.floor(level/3));
     if((state.locationIndex||0)<city)return 'Open '+LOCATIONS[city].name;
     const orders=(stages[level]||0)+offset;
     return (state.totalServed||0)<orders?'Serve '+orders+' customers':'';
@@ -127,7 +146,8 @@ export class EconomyManager {
   getUpgradeRequirement(def,level,state){
     if(level>=def.maxLevel)return '';
     const city=state.locationIndex||0;
-    const max=({beans:4+city*4,machines:3+city*3,decor:3+city*2,seating:6})[def.id]??def.maxLevel;
+    const extra=city===1?Math.min(3,Math.max(0,Math.floor(((state.totalServed||0)-500)/250)+1)):0;
+    const max=({beans:4+city*4+extra,machines:3+city*3+extra,decor:3+city*2+extra,seating:6})[def.id]??def.maxLevel;
     if(level>=max&&city<4)return 'Open '+LOCATIONS[city+1].name;
     const orders=def.id==='seating'?([0,25,60,120,200,350][level]||0):level*level*8;
     return (state.totalServed||0)<orders?'Serve '+orders+' customers':'';
@@ -191,7 +211,15 @@ export class EconomyManager {
     if (amount < 5) return { eligible: false, elapsedSec: cappedSec, amount: 0, storagePct: 0, customersServed: 0 };
 
     const storagePct = Math.min(100, Math.round((cappedSec / maxOfflineSec) * 100));
-    const customersServed = Math.max(1, Math.floor(cappedSec / 12));
+    // An idle cafe serves a share of real estimated demand while away.
+    // Cap offline credit to a fraction of the next chapter, so one
+    // overnight claim cannot bypass all the active development gates.
+    const unlocked=STATIONS.filter(st=>(state.stations[st.id]||0)>0);
+    const activeStaff=Math.min(10,state.staff.barista||0);
+    const avgDuration=unlocked.length?unlocked.reduce((n,st)=>n+this.getStationPrepTime(st,{...state,boosts:{}}),0)/unlocked.length:Infinity;
+    const throughput=activeStaff&&unlocked.length?Math.min(1/this.getCustomerArrivalInterval(state),Math.min(activeStaff,unlocked.length)/avgDuration):0;
+    const cap=[45,330,1125,3000,5000][Math.min(4,state.locationIndex||0)];
+    const customersServed=Math.max(0,Math.min(cap,Math.floor(cappedSec*efficiency*throughput)));
     return { eligible: true, elapsedSec: cappedSec, amount, storagePct, customersServed };
   }
 }

@@ -47,7 +47,7 @@ export class CameraController {
   _applyFrustum() {
     if(this.cityLayout){
       const t=THREE.MathUtils.smoothstep(1-this.zoom,0,.67);
-      this.offset.set(13.7*(1-t*.35),12.5+t*18,20.5*(1-t*.35));
+      this.offset.set(13.7*(1-t*.35),18.0+t*14,19.5*(1-t*.35));
     }
     this._clampTarget(this.desiredTarget);
     const h = this.baseFrustum / this.zoom;

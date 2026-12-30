@@ -177,7 +177,7 @@ function leafyCrown(p,x,y,z,s,seed=137,count=145){
     dummy.position.set(x+Math.cos(a)*ring*.86*s,y+zr*rr*.75*s,z+Math.sin(a)*ring*.72*s);
     dummy.rotation.set(rand()*Math.PI,rand()*Math.PI*2,rand()*Math.PI*2);
     const size=.60+rand()*.73;dummy.scale.setScalar(size);dummy.updateMatrix();leaves.setMatrixAt(i,dummy.matrix);
-    leaves.setColorAt(i,new THREE.Color().setHSL(.23+rand()*.06,.11+rand()*.11,.69+rand()*.22));
+    leaves.setColorAt(i,new THREE.Color().setHSL(.235+rand()*.055,.30+rand()*.20,.68+rand()*.24));
   }
   leaves.castShadow=true;leaves.receiveShadow=true;p.add(leaves);return leaves;
 }
@@ -652,7 +652,7 @@ export function finishDetailedStation(group,locationId){
     const solid=(color,roughness=.5,metalness=.12)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
     const finishes={
       street_cart:[streetMaterial('wood',0x698074),streetMaterial('wood',0x829d90),streetMaterial('wood',0xf5e4c3),solid(0xc89a53,.4,.5)],
-      cozy_cafe:[streetMaterial('wood',0x597a6c),solid(0x4c7366,.62),solid(0xece2d0,.32,.05),solid(0xad8b56,.38,.55)],
+      cozy_cafe:[streetMaterial('plaster',0x40a4b7),solid(0x4caec1,.48),solid(0xf1faf9,.31,.05),solid(0xb8cbd1,.30,.65)],
       airport_lounge:[solid(0x8ca5ae,.31,.5),solid(0xb8c8ca,.26,.65),solid(0xe4e6dc,.32,.12),solid(0x647d82,.25,.65)],
       rooftop_cafe:[streetMaterial('wood',0x454f49),solid(0x536c61,.55),solid(0xb5b6ad,.30,.16),solid(0xc7a870,.35,.6)],
       beach_resort:[streetMaterial('wood',0xd0a775),streetMaterial('wood',0xd9b991),solid(0xf1e1c6,.41,.04),solid(0x9e845b,.4,.35)]
