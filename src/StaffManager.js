@@ -22,11 +22,11 @@ export class StaffManager {
       let w=old.get(d.key); const fresh=!w;
       if(w)old.delete(d.key);
       else{
-        const make=this.sceneMgr.isStreet?makeRealisticCharacter:makeCartoonCharacter;const mesh=make({shirt:0xf7efe4,apron:d.color,hat:true,hair:0x3b2416});
+        const make=this.sceneMgr.usesDetailedWorld?makeRealisticCharacter:makeCartoonCharacter;const mesh=make({shirt:0xf7efe4,apron:d.color,hat:true,hair:0x3b2416});
         mesh.position.set(-2.6+(next.length%4)*1.6,.20,-.45);
         this.sceneMgr.scene.add(mesh);
         const badge=new THREE.Mesh(new THREE.BoxGeometry(.14,.055,.025),new THREE.MeshStandardMaterial({color:0xe4b765,metalness:.4,roughness:.35}));
-        badge.position.set(.10,this.sceneMgr.isStreet?1.02:.66,this.sceneMgr.isStreet?.14:.27);mesh.add(badge);badge.visible=false;
+        badge.position.set(.10,this.sceneMgr.usesDetailedWorld?1.02:.66,this.sceneMgr.usesDetailedWorld?.14:.27);mesh.add(badge);badge.visible=false;
         w={key:d.key,role:d.role,mesh,rankBadge:badge,targetX:mesh.position.x,phase:Math.random()*Math.PI*2};
       }
       w.rankBadge.visible=d.level>=3;w.rankBadge.scale.x=d.level>=6?1.4:1;
@@ -57,7 +57,7 @@ export class StaffManager {
       }
       animateCharacter(w.mesh,w.phase,Math.abs(dx) > .08);
       if(Math.abs(dx)<=.08)w.mesh.userData.rightArm.rotation.x = -.3+Math.sin(w.phase)*.22;
-      w.mesh.position.y = (this.sceneMgr.isStreet ? .20 : .08) + Math.abs(Math.sin(w.phase)) * 0.05;
+      w.mesh.position.y = (this.sceneMgr.usesDetailedWorld ? .20 : .08) + Math.abs(Math.sin(w.phase)) * 0.05;
     }
   }
 }

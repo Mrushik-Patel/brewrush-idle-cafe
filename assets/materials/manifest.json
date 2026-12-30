@@ -259,5 +259,71 @@
         ]
       }
     ]
+  },
+  {
+    "key": "sand",
+    "asset": "aerial_beach_01",
+    "title": "Aerial Beach 01",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/aerial_beach_01",
+    "files": [
+      {
+        "kind": "albedo",
+        "filename": "sand-albedo.webp",
+        "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_beach_01/aerial_beach_01_diff_1k.jpg",
+        "sha256": "2057adc59bd498709b9837a0192f18598d6d1709aeec22415a7e8cbe2a881ff3",
+        "size": 31398,
+        "resolution": [
+          768,
+          768
+        ]
+      },
+      {
+        "kind": "normal",
+        "filename": "sand-normal.webp",
+        "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_beach_01/aerial_beach_01_nor_gl_1k.jpg",
+        "sha256": "4837e9f26de649358bcf4d7504d50160f59c626742e13d15d77dccd5628d7dfe",
+        "size": 67060,
+        "resolution": [
+          512,
+          512
+        ]
+      }
+    ]
+  },
+  {
+    "asset": "tree_small_02",
+    "title": "Tree Small 02",
+    "authors": {
+      "Rico Cilliers": "All"
+    },
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/tree_small_02",
+    "files": [
+      {
+        "filename": "foliage-card.webp",
+        "sha256": "ba04b01acb44f33e601971c6632ad9bcb005abaaa7d8a6ce4ed5e7f83e6eb364",
+        "size": 1324,
+        "resolution": [
+          73,
+          65
+        ],
+        "kind": "leaf color and alpha card",
+        "originals": {
+          "leaves_diff": {
+            "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/tree_small_02/tree_small_02_leaves_diff_1k.jpg",
+            "md5": "315cbc2cebfb399e649ccd39112c109a"
+          },
+          "leaves_alpha": {
+            "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/tree_small_02/tree_small_02_leaves_alpha_1k.jpg",
+            "md5": "d36f9fbfa91af8dc1bca0cbafee70070"
+          }
+        },
+        "modifications": "Verified originals, downsampled atlas to 512px, cropped one isolated leaf, masked extraneous adjacent stems, combined color and alpha as WebP."
+      }
+    ]
   }
 ]

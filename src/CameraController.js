@@ -63,6 +63,7 @@ export class CameraController {
   _updateCameraPos() {
     this.camera.position.copy(this.target).add(this.offset);
     this.camera.lookAt(this.target);
+    this.camera.updateMatrixWorld(true);
   }
 
   _clampTarget(v) {
@@ -72,7 +73,10 @@ export class CameraController {
 
   resize(width, height) {
     this.aspect = Math.max(0.4, width / Math.max(1, height));
-    this.baseFrustum = this.streetLayout ? Math.max(11.8, 24.0 / this.aspect) : (this.aspect < 0.8 ? 13.6 : 9.4);
+    // Short landscape browser viewports (e.g. 2.8:1 with URL bar)
+    // need a closer, café-centric frustum instead of displaying an empty block.
+    const wide = this.aspect>2.30 ? Math.max(10.0,11.8-(this.aspect-2.30)*2.55) : 11.8;
+    this.baseFrustum = this.streetLayout ? Math.max(wide, 22.0 / this.aspect) : (this.aspect < 0.8 ? 13.6 : 9.4);
     this._applyFrustum();
   }
 
@@ -100,7 +104,7 @@ export class CameraController {
   }
 
   reset() {
-    this.desiredTarget.set(0, this.streetLayout ? 1.0 : 0.5, this.streetLayout ? -0.55 : 0.2);
+    this.desiredTarget.set(0, this.streetLayout ? 1.1 : 0.5, this.streetLayout ? -.18 : .2);
     this.zoom = 1.0;
     this._applyFrustum();
   }
@@ -115,6 +119,7 @@ export class CameraController {
 
     el.addEventListener('pointerdown', (e) => {
       this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      try{el.setPointerCapture(e.pointerId);}catch{}
       if (this.activePointers.size === 1) {
         this.isDragging = true;
         this.dragMoved = false;
@@ -148,7 +153,7 @@ export class CameraController {
       if (Math.hypot(dx, dy) > 4) this.dragMoved = true;
       this.lastPointer = { x: e.clientX, y: e.clientY };
 
-      const panScale = 0.015 / this.zoom;
+      const panScale = this.baseFrustum / Math.max(220,el.clientHeight) / this.zoom * .8;
       // Rotate screen drag into isometric ground axes
       const rightX = 0.72;
       const rightZ = -0.69;
@@ -162,6 +167,7 @@ export class CameraController {
     const endPtr = (e) => {
       this.activePointers.delete(e.pointerId);
       if (this.activePointers.size < 2) this.lastPinchDist = 0;
+      if(this.activePointers.size===1){this.lastPointer={...this.activePointers.values().next().value};this.dragMoved=true;}
       if (this.activePointers.size === 0) this.isDragging = false;
     };
     el.addEventListener('pointerup', endPtr);

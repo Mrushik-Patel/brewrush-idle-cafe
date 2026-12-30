@@ -1,0 +1,152 @@
+[
+  {
+    "asset": "outdoor_table_chair_set_01",
+    "author": "James Ray Cock",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/outdoor_table_chair_set_01",
+    "original_gltf": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/outdoor_table_chair_set_01/outdoor_table_chair_set_01_1k.gltf",
+    "original_md5": "e5f81fc86b52135f5a5897a51b859b07",
+    "dependencies": {
+      "textures/outdoor_table_chair_set_01_table_nor_gl_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/outdoor_table_chair_set_01/outdoor_table_chair_set_01_table_nor_gl_1k.jpg",
+        "md5": "d284647b39e4ecda93b3ea85f40dc2d7"
+      },
+      "textures/outdoor_table_chair_set_01_chair_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/outdoor_table_chair_set_01/outdoor_table_chair_set_01_chair_arm_1k.jpg",
+        "md5": "52352847c3ce824803a9d500eec5614d"
+      },
+      "textures/outdoor_table_chair_set_01_table_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/outdoor_table_chair_set_01/outdoor_table_chair_set_01_table_arm_1k.jpg",
+        "md5": "cf5aa95ce8b83991eaf5048eacea0611"
+      },
+      "textures/outdoor_table_chair_set_01_table_diff_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/outdoor_table_chair_set_01/outdoor_table_chair_set_01_table_diff_1k.jpg",
+        "md5": "afd8871dffcad88170a27b5fce6e3c7d"
+      },
+      "outdoor_table_chair_set_01.bin": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/outdoor_table_chair_set_01/outdoor_table_chair_set_01.bin",
+        "md5": "8596ca40855bc417ac5248a54bd85990"
+      },
+      "textures/outdoor_table_chair_set_01_chair_nor_gl_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/outdoor_table_chair_set_01/outdoor_table_chair_set_01_chair_nor_gl_1k.jpg",
+        "md5": "ac08f5c3335c94e1dca986383265c23a"
+      },
+      "textures/outdoor_table_chair_set_01_chair_diff_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/outdoor_table_chair_set_01/outdoor_table_chair_set_01_chair_diff_1k.jpg",
+        "md5": "cb6d4004ad957a6b89aabe4c8dddd6fd"
+      }
+    },
+    "filename": "bistro-set.glb",
+    "sha256": "d059db15bb4f482323d19f13e64a5a18dd061d54243489ce46eb508d8165fb46",
+    "bytes": 689992,
+    "modifications": "1k model bundled to GLB; textures downsampled to 512 pixels and JPEG compressed; geometry preserved."
+  },
+  {
+    "asset": "CoffeeCart_01",
+    "author": "Joe Seabuhr",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/CoffeeCart_01",
+    "original_gltf": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/CoffeeCart_01/CoffeeCart_01_1k.gltf",
+    "original_md5": "29a775b98a898b38dc8a34b53e2a65e9",
+    "dependencies": {
+      "textures/CoffeeCart_01_cart_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/CoffeeCart_01/CoffeeCart_01_cart_arm_1k.jpg",
+        "md5": "83254d27de5af53360d06f774d94baa9"
+      },
+      "textures/CoffeeCart_01_props_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/CoffeeCart_01/CoffeeCart_01_props_arm_1k.jpg",
+        "md5": "b4b2e1aa668e757e67666cdf092ddd54"
+      },
+      "CoffeeCart_01.bin": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/CoffeeCart_01/CoffeeCart_01.bin",
+        "md5": "ef3a282d8fbf3ab6c5d91219be61e69a"
+      },
+      "textures/CoffeeCart_01_props_nor_gl_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/CoffeeCart_01/CoffeeCart_01_props_nor_gl_1k.jpg",
+        "md5": "119787e463389d7877b4bfa96cc569ca"
+      },
+      "textures/CoffeeCart_01_cart_nor_gl_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/CoffeeCart_01/CoffeeCart_01_cart_nor_gl_1k.jpg",
+        "md5": "52e3125e23024b146ffe195488283641"
+      },
+      "textures/CoffeeCart_01_cart_diff_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/CoffeeCart_01/CoffeeCart_01_cart_diff_1k.jpg",
+        "md5": "d8fbad3535234e02aa278ec6dc74d15e"
+      },
+      "textures/CoffeeCart_01_props_diff_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/CoffeeCart_01/CoffeeCart_01_props_diff_1k.jpg",
+        "md5": "022cf4bfd25543f932efd1786d2961e7"
+      }
+    },
+    "filename": "coffee-trolley.glb",
+    "sha256": "9b6e63a1aa4205f915845e149f736554dfdc2f88c7fd2926182c91b4dab3e5e6",
+    "bytes": 1215268,
+    "modifications": "1k model bundled to GLB; textures downsampled to 512 pixels and JPEG compressed; geometry preserved."
+  },
+  {
+    "asset": "modular_urban_apartments_facade",
+    "author": "James Ray Cock",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/modular_urban_apartments_facade",
+    "original_gltf": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf",
+    "original_md5": "81f4252c7816d0e93149c1ca814134ff",
+    "dependencies": {
+      "textures/modular_urban_apartments_facade_plaster_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_urban_apartments_facade/modular_urban_apartments_facade_plaster_arm_1k.jpg",
+        "md5": "4c5089bcf37a8dffce54b08dbbd18277"
+      },
+      "textures/modular_urban_apartments_facade_plaster_nor_gl_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_urban_apartments_facade/modular_urban_apartments_facade_plaster_nor_gl_1k.jpg",
+        "md5": "17cd57b1af85612484e1d5c04f3ae98c"
+      },
+      "textures/modular_urban_apartments_facade_objects_nor_gl_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_urban_apartments_facade/modular_urban_apartments_facade_objects_nor_gl_1k.jpg",
+        "md5": "e946b86448a627db9d7672a6d2cd3430"
+      },
+      "textures/modular_urban_apartments_facade_objects_diff_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_urban_apartments_facade/modular_urban_apartments_facade_objects_diff_1k.jpg",
+        "md5": "f37a2e4d64b5d31e35c95b96f1346472"
+      },
+      "textures/modular_urban_apartments_facade_trim_01_diff_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_urban_apartments_facade/modular_urban_apartments_facade_trim_01_diff_1k.jpg",
+        "md5": "065bcc1f7e4e9bb0cd79573f7cd6b5f3"
+      },
+      "textures/modular_urban_apartments_facade_trim_01_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_urban_apartments_facade/modular_urban_apartments_facade_trim_01_arm_1k.jpg",
+        "md5": "4275d3cc004e0475c2ab0b8fcdac88d6"
+      },
+      "textures/modular_urban_apartments_facade_trim_02_nor_gl_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_urban_apartments_facade/modular_urban_apartments_facade_trim_02_nor_gl_1k.jpg",
+        "md5": "613735836878414de4b3b1a8d07d53b9"
+      },
+      "textures/modular_urban_apartments_facade_trim_01_nor_gl_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_urban_apartments_facade/modular_urban_apartments_facade_trim_01_nor_gl_1k.jpg",
+        "md5": "a9b1ec2e41fa1b3e2c857109ced93963"
+      },
+      "textures/modular_urban_apartments_facade_objects_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_urban_apartments_facade/modular_urban_apartments_facade_objects_arm_1k.jpg",
+        "md5": "0e4c15b0cea8d5ffec1fef80f3398736"
+      },
+      "textures/modular_urban_apartments_facade_trim_02_diff_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_urban_apartments_facade/modular_urban_apartments_facade_trim_02_diff_1k.jpg",
+        "md5": "6541ee4a6a9877338a54e70834ee620e"
+      },
+      "modular_urban_apartments_facade.bin": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/modular_urban_apartments_facade/modular_urban_apartments_facade.bin",
+        "md5": "e54b1de59041da0f44db64efb8bda8f6"
+      },
+      "textures/modular_urban_apartments_facade_trim_02_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_urban_apartments_facade/modular_urban_apartments_facade_trim_02_arm_1k.jpg",
+        "md5": "b99d29cde37713e4cc19d65c7a13cf63"
+      },
+      "textures/modular_urban_apartments_facade_plaster_diff_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_urban_apartments_facade/modular_urban_apartments_facade_plaster_diff_1k.jpg",
+        "md5": "04dc48f9569357117f07dcd811dffe99"
+      }
+    },
+    "filename": "apartment-detail.glb",
+    "sha256": "d140d10e58382312362f0f55fe0709db025023ec50a84a690ff4d342dddcc533",
+    "bytes": 783556,
+    "modifications": "Selected named original door, window and trim modules; buffer views repacked and atlas textures downsampled to 512px. Original geometry and UVs preserved."
+  }
+]

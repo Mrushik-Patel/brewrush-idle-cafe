@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 
 // Offline, cached PBR surface maps. No live asset API at runtime.
-const sizes={brick:1.4,asphalt:2,paving:1.8,wood:1.5,roof:2.6,grass:15};
-const rough={brick:.92,asphalt:.96,paving:.85,wood:.72,roof:.80,grass:.98};
-const baseColors={brick:0xaa8f79,asphalt:0xc7c7c6,paving:0xffffff,wood:0xf5e8cb,roof:0xe8c5a9,grass:0xabce9a};
+const sizes={brick:1.4,asphalt:2,paving:1.8,wood:1.5,roof:2.6,grass:15,sand:12};
+const rough={brick:.92,asphalt:.96,paving:.85,wood:.72,roof:.80,grass:.98,sand:.96};
+const baseColors={brick:0xaa8f79,asphalt:0xc7c7c6,paving:0xffffff,wood:0xf5e8cb,roof:0xe8c5a9,grass:0xabce9a,sand:0xffffff};
 const loader=new THREE.TextureLoader(), textures=new Map(), mats=new Map();
 export const streetMaterialLoads=[];
 function texture(name,kind){
@@ -22,7 +22,7 @@ export function streetMaterial(name, color=baseColors[name]){
   if(mats.has(key))return mats.get(key);
   const mat=new THREE.MeshStandardMaterial({color,map:texture(name,'albedo'),normalMap:texture(name,'normal'),normalScale:new THREE.Vector2(.42,.42),roughness:rough[name],metalness:0});
   if(name==='asphalt')mat.color.setRGB(3.2,3.2,3.2);
-  mat.userData.worldMeters=sizes[name];mats.set(key,mat);return mat;
+  mat.userData.sharedStreetAsset=true;mat.userData.worldMeters=sizes[name];mats.set(key,mat);return mat;
 }
 export function worldUV(geometry,meter){
   if(!meter)return geometry;
@@ -53,14 +53,12 @@ export function makeOutdoorReflection(){
 let leafMaterial=null;
 export function leafCardMaterial(){
   if(leafMaterial)return leafMaterial;
-  const c=document.createElement('canvas');c.width=c.height=128;
-  const ctx=c.getContext('2d');ctx.clearRect(0,0,128,128);
-  const gradient=ctx.createLinearGradient(20,20,108,108);gradient.addColorStop(0,'#899d50');gradient.addColorStop(.5,'#5d8c40');gradient.addColorStop(1,'#355b32');
-  ctx.beginPath();ctx.moveTo(64,7);ctx.bezierCurveTo(104,26,120,51,91,92);ctx.bezierCurveTo(83,104,73,110,64,119);ctx.bezierCurveTo(27,98,13,76,18,49);ctx.bezierCurveTo(23,28,45,17,64,7);ctx.closePath();ctx.fillStyle=gradient;ctx.fill();
-  ctx.strokeStyle='rgba(218,220,160,.55)';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(64,10);ctx.lineTo(64,117);ctx.stroke();
-  for(let i=0;i<5;i++){const y=30+i*15;ctx.beginPath();ctx.moveTo(64,y+10);ctx.lineTo(29+i*2,y-4);ctx.moveTo(64,y+10);ctx.lineTo(99-i*2,y-4);ctx.stroke();}
-  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;
+  // Cropped leaf colour and alpha from the original CC0 Tree Small 02 atlas.
+  // Instanced leaf cards keep the real foliage texture lightweight on phones.
+  const tex=loader.load(new URL('../assets/materials/foliage-card.webp',import.meta.url).href);
+  tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;
   leafMaterial=new THREE.MeshStandardMaterial({map:tex,alphaTest:.45,side:THREE.DoubleSide,roughness:.87});
+  leafMaterial.userData.sharedStreetAsset=true;
   return leafMaterial;
 }
 

@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { streetMaterial, worldUV, leafCardMaterial } from './StreetMaterials.js';
+import { attachCafeModel, attachFacadePart } from './RealCafeModels.js';
 
 // An original, compact neighborhood built in world units. All materials and models
 // are original procedural geometry with licensed offline photographic surface maps.
 // The simulation still owns station levels, orders and payouts.
 const PALETTE = { cream:0xf5e8d4, wood:0x9a663e, dark:0x503629, teal:0x437b75, green:0x6c9264, brick:0xba6850, brass:0xc89a53, pavement:0xd7c8b2, road:0x52595b };
 const material = (color, roughness=.8, metalness=0) => new THREE.MeshStandardMaterial({color,roughness,metalness});
-function kit() {
+export function kit() {
   const mats = new Map();
   const mat=(c,r=.8,m=0)=>{const key=[c,r,m].join(':'); if(!mats.has(key))mats.set(key,material(c,r,m));return mats.get(key);};
   const box=(p,w,h,d,x,y,z,c,shadow=true)=>{const m=typeof c==='number'?mat(c):c;const geometry=worldUV(new THREE.BoxGeometry(w,h,d),m.userData.worldMeters);const o=new THREE.Mesh(geometry,m);o.position.set(x,y,z);o.castShadow=shadow;o.receiveShadow=true;p.add(o);return o;};
@@ -44,7 +45,7 @@ function surfaceMaterial(color,style){
   }
   const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;
   const mat=new THREE.MeshStandardMaterial({map:tex,roughness:style==='glass'?.13:.82,metalness:style==='glass'?.25:0,envMapIntensity:style==='glass'?1.2:0.65});
-  surfaceCache.set(key,mat);return mat;
+  mat.userData.sharedStreetAsset=true;surfaceCache.set(key,mat);return mat;
 }
 function signTexture(title,sub,bg='#355b55',fg='#fff1d5'){
   const c=document.createElement('canvas');c.width=768;c.height=192;
@@ -55,16 +56,19 @@ function signTexture(title,sub,bg='#355b55',fg='#fff1d5'){
   if(sub){ctx.font='bold 24px sans-serif';ctx.fillText(sub,384,135,700);}
   const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;return new THREE.MeshStandardMaterial({map:tex,roughness:.8});
 }
-function board(p,k,title,sub,w,h,x,y,z,bg,fg){
+export function board(p,k,title,sub,w,h,x,y,z,bg,fg){
   k.box(p,w+.12,h+.12,.13,x,y,z-.05,PALETTE.dark);
   return k.box(p,w,h,.025,x,y,z+.025,signTexture(title,sub,bg,fg),false);
 }
-function windowFrame(p,k,x,y,z,w,h,frame=PALETTE.cream){
-  k.box(p,w+.13,h+.13,.08,x,y,z,frame);
-  k.box(p,w,h,.05,x,y,z+.058,surfaceMaterial(0x81a3a2,'glass'),false);
-  k.box(p,.055,h,.065,x,y,z+.095,frame,false);
-  k.box(p,w,.055,.065,x,y,z+.095,frame,false);
-  k.box(p,w+.22,.08,.18,x,y-h/2-.06,z+.07,frame,false);
+export function windowFrame(p,k,x,y,z,w,h,frame=PALETTE.cream){
+  const opening=new THREE.Group();opening.position.set(x,y-h/2,z);p.add(opening);
+  const fallback=new THREE.Group();opening.add(fallback);
+  k.box(fallback,w+.13,h+.13,.08,0,h/2,0,frame);
+  k.box(fallback,w,h,.05,0,h/2,.058,surfaceMaterial(0x81a3a2,'glass'),false);
+  k.box(fallback,.055,h,.065,0,h/2,.095,frame,false);
+  k.box(fallback,w,.055,.065,0,h/2,.095,frame,false);
+  k.box(fallback,w+.22,.08,.18,0,-.06,.07,frame,false);
+  attachFacadePart(opening,w>=1.5?'window_centered_double_02':'window_centered_small_02',w+.13,h+.12,fallback);
 }
 function gableRoof(p,k,w,d,x,y,z,c){
   // A real pitched roof: two overlapping panels, ridge and end gables.
@@ -78,7 +82,7 @@ function gableRoof(p,k,w,d,x,y,z,c){
   for(const s of [-1,1]){const o=new THREE.Mesh(geom,k.mat(PALETTE.cream));o.rotation.y=s*Math.PI/2;o.position.set(x+s*w/2,y,z);p.add(o);}
   k.box(p,w+.38,.13,.17,x,y+rise,z,c);
 }
-function building(root,k,{x,z,w=3.9,d=2.8,h=3.2,color=PALETTE.cream,trim=PALETTE.teal,name,sub,roof='flat',awning,windows=1}){
+export function building(root,k,{x,z,w=3.9,d=2.8,h=3.2,color=PALETTE.cream,trim=PALETTE.teal,name,sub,roof='flat',awning,windows=1}){
   const g=new THREE.Group();g.position.set(x,0,z);root.add(g);
   k.box(g,w+.28,.22,d+.28,0,.11,0,0xb9ad99);
   const masonry=name==='URBAN ROAST'||name==='BEAN REPUBLIC'||name==='MAPLE HOUSE';
@@ -88,9 +92,12 @@ function building(root,k,{x,z,w=3.9,d=2.8,h=3.2,color=PALETTE.cream,trim=PALETTE
   k.box(g,w+.13,.12,.18,0,2.12,front,trim);
   k.box(g,.18,h,.15,-w/2+.05,.23+h/2,front,trim);
   k.box(g,.18,h,.15,w/2-.05,.23+h/2,front,trim);
-  k.box(g,.95,1.83,.13,-w*.26,1.12,front,trim);
-  k.box(g,.68,1.02,.05,-w*.26,1.36,front+.086,0x97b8b2,false);
-  k.box(g,.05,.26,.08,-w*.26+.32,1.0,front+.12,PALETTE.brass,false);
+  const entry=new THREE.Group();entry.position.set(-w*.26,.20,front);g.add(entry);
+  const fallbackDoor=new THREE.Group();entry.add(fallbackDoor);
+  k.box(fallbackDoor,.95,1.83,.13,0,.92,0,trim);
+  k.box(fallbackDoor,.68,1.02,.05,0,1.16,.086,0x97b8b2,false);
+  k.box(fallbackDoor,.05,.26,.08,.32,.8,.12,PALETTE.brass,false);
+  attachFacadePart(entry,'door_centered_small_01',.99,1.94,fallbackDoor);
   windowFrame(g,k,w*.19,1.13,front,w*.46,1.42,trim);
   if(name)board(g,k,name,sub,w*.87,.54,0,2.54,front+.09,'#394f49');
   if(awning){const a=k.box(g,w*.9,.10,.78,0,2.08,front+.38,awning);a.rotation.x=.22;for(let j=0;j<9;j++)k.box(g,w*.1,.17,.065,-w*.4+j*w*.1,1.94,front+.76,j%2?0xe2d8c4:awning);for(const x of [-w*.39,w*.39]){const brace=k.box(g,.055,.07,.78,x,1.99,front+.37,0x655e50);brace.rotation.x=.22;}}
@@ -110,7 +117,7 @@ function building(root,k,{x,z,w=3.9,d=2.8,h=3.2,color=PALETTE.cream,trim=PALETTE
 }
 function leafyCrown(p,x,y,z,s,seed=137,count=145){
   const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
-  const leaves=new THREE.InstancedMesh(new THREE.PlaneGeometry(.34*s,.42*s),leafCardMaterial(),count);
+  const leaves=new THREE.InstancedMesh(new THREE.PlaneGeometry(.25*s,.31*s),leafCardMaterial(),count);
   const dummy=new THREE.Object3D();
   for(let i=0;i<count;i++){
     const a=rand()*Math.PI*2,zr=rand()*2-1,rr=Math.cbrt(rand());
@@ -118,7 +125,7 @@ function leafyCrown(p,x,y,z,s,seed=137,count=145){
     dummy.position.set(x+Math.cos(a)*ring*.86*s,y+zr*rr*.75*s,z+Math.sin(a)*ring*.72*s);
     dummy.rotation.set(rand()*Math.PI,rand()*Math.PI*2,rand()*Math.PI*2);
     const size=.60+rand()*.73;dummy.scale.setScalar(size);dummy.updateMatrix();leaves.setMatrixAt(i,dummy.matrix);
-    leaves.setColorAt(i,new THREE.Color().setHSL(.247+rand()*.047,.32+rand()*.18,.48+rand()*.20));
+    leaves.setColorAt(i,new THREE.Color().setHSL(.23+rand()*.06,.11+rand()*.11,.69+rand()*.22));
   }
   leaves.castShadow=true;leaves.receiveShadow=true;p.add(leaves);return leaves;
 }
@@ -127,21 +134,21 @@ function branch(p,k,a,b,r1,r2){
   const m=new THREE.Mesh(new THREE.CylinderGeometry(r2,r1,direction.length(),8),k.mat(0x756047,.94));
   m.position.copy(start.add(end).multiplyScalar(.5));m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),direction.normalize());m.castShadow=true;p.add(m);
 }
-function tree(p,k,x,z,s=1){
+export function tree(p,k,x,z,s=1){
   branch(p,k,[x,.025,z],[x+.04*s,1.6*s,z],.135*s,.045*s);
   for(let i=0;i<7;i++){const a=i*Math.PI*2/7;branch(p,k,[x,1.04*s,z],[x+Math.cos(a)*.52*s,1.80*s,z+Math.sin(a)*.43*s],.043*s,.012*s);}
-  leafyCrown(p,x,1.94*s,z,s,Math.round((x+30)*53+(z+30)*117),330);
+  leafyCrown(p,x,1.94*s,z,s,Math.round((x+30)*53+(z+30)*117),470);
 }
-function planter(p,k,x,z,w=1,d=.42){
+export function planter(p,k,x,z,w=1,d=.42){
   k.box(p,w,.38,d,x,.19,z,0xb66c48);k.box(p,w-.12,.07,d-.10,x,.405,z,0x574336);
   for(let i=0;i<3;i++){leafyCrown(p,x+(i-1)*w*.28,.60,z,.25,100+i*239,24);const flower=k.sphere(p,.055,x+(i-1)*w*.28,.81,z,i===1?0xe8b75b:0xe29268);flower.scale.set(1.3,.45,1.3);}
 }
-function bench(p,k,x,z){
+export function bench(p,k,x,z){
   for(const xx of [-.62,.62])k.box(p,.11,.46,.48,x+xx,.23,z,PALETTE.dark);
   for(let i=0;i<4;i++)k.box(p,1.65,.085,.12,x,.48,z+(i-1.5)*.135,streetMaterial('wood'));
   for(let i=0;i<3;i++)k.box(p,1.65,.09,.08,x,.65+i*.12,z-.23,streetMaterial('wood'));
 }
-function lamp(p,k,x,z){
+export function lamp(p,k,x,z){
   k.cyl(p,.11,.16,.18,x,.09,z,PALETTE.dark);k.cyl(p,.045,.065,2.18,x,1.19,z,0x394743);
   k.box(p,.48,.07,.14,x+.19,2.26,z,0x394743);k.cyl(p,.19,.24,.13,x+.38,2.19,z,0x394743);
   k.sphere(p,.14,x+.38,2.06,z,0xffdba0);
@@ -156,7 +163,7 @@ function extrudeShape(p,shape,depth,bevel,material,x,y,z){
   const geometry=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:bevel>0,bevelSize:bevel,bevelThickness:bevel,bevelSegments:2,steps:1,curveSegments:8});
   geometry.translate(0,0,-depth/2);const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;p.add(m);return m;
 }
-function vehicle(k,color){
+export function vehicle(k,color){
   const g=new THREE.Group(), paint=k.mat(color,.24,.35);
   const shell=new THREE.Shape();shell.moveTo(-.96,.24);shell.lineTo(-.96,.46);shell.quadraticCurveTo(-.91,.56,-.73,.60);shell.lineTo(-.35,.65);shell.lineTo(.25,.65);shell.lineTo(.78,.53);shell.quadraticCurveTo(.98,.46,.99,.36);shell.lineTo(.99,.24);shell.closePath();
   extrudeShape(g,shell,.83,.045,paint,0,0,0);
@@ -170,26 +177,28 @@ function vehicle(k,color){
   return g;
 }
 
-function patioSet(k,x,z,index){
+export function patioSet(k,x,z,index){
   const g=new THREE.Group();g.position.set(x,.045,z);
   const tone=index%2?0xb77851:0x668f7d;
-  k.cyl(g,.075,.15,.52,0,.26,0,PALETTE.dark);
-  k.cyl(g,.53,.53,.085,0,.56,0,0xd4a46d,16);
-  k.cyl(g,.12,.09,.13,-.12,.67,.04,PALETTE.cream,10);
-  k.cyl(g,.10,.1,.025,-.12,.605,.04,0xf3e4ca,12);
+  const fallback=new THREE.Group();g.add(fallback);
+  k.cyl(fallback,.075,.15,.52,0,.26,0,PALETTE.dark);
+  k.cyl(fallback,.53,.53,.085,0,.56,0,0xd4a46d,16);
+  k.cyl(fallback,.12,.09,.13,-.12,.67,.04,PALETTE.cream,10);
+  k.cyl(fallback,.10,.1,.025,-.12,.605,.04,0xf3e4ca,12);
   for(const side of [-1,1]){
     const chair=new THREE.Group();chair.position.x=side*.78;chair.rotation.y=side*Math.PI/2;
     for(const xx of [-.18,.18])for(const zz of [-.18,.18])k.box(chair,.068,.32,.068,xx,.16,zz,PALETTE.dark);
     k.box(chair,.42,.075,.43,0,.35,0,tone);
     k.box(chair,.42,.08,.09,0,.61,-.20,PALETTE.wood);
     for(const xx of [-.16,0,.16])k.box(chair,.055,.28,.07,xx,.47,-.20,PALETTE.wood);
-    g.add(chair);
+    fallback.add(chair);
   }
   if(index===2||index===5){
     k.cyl(g,.027,.04,1.68,0,.84,0,PALETTE.wood,8);
     const umbrella=new THREE.Mesh(new THREE.ConeGeometry(.90,.30,10),k.mat(tone));umbrella.position.y=1.76;umbrella.castShadow=true;g.add(umbrella);
     k.cyl(g,.035,.035,.085,0,1.955,0,PALETTE.brass,8);
   }
+  attachCafeModel(g,'bistro',1.85,fallback,index%2?Math.PI/2:0);
   return g;
 }
 
@@ -221,11 +230,11 @@ function upgradeProps(root,k){
 
 // Static scenery can be batched by material and shadow flags. Upgrades, moving
 // cars and character meshes remain individual interactive scene objects.
-function batchStreetScenery(root, excluded){
+export function batchStreetScenery(root, excluded){
   root.updateMatrixWorld(true);
   const batches=new Map();
   function visit(o){
-    if(excluded.has(o))return;
+    if(excluded.has(o)||o.userData.modelMount)return;
     if(o.isMesh&&!o.isInstancedMesh&&!Array.isArray(o.material)&&!o.material.transparent){
       const key=[o.material.uuid,o.castShadow,o.receiveShadow].join(':');
       if(!batches.has(key))batches.set(key,[]);
@@ -263,12 +272,12 @@ export function buildStreetCartScene(){
   k.box(root,83,.26,70,0,-.22,0,streetMaterial('paving'),false);
   k.box(root,24.8,.14,18.6,0,-.06,1.75,streetMaterial('paving'),false);
   k.box(root,24.8,.08,6.5,0,.005,-4.15,streetMaterial('paving'),false);
-  k.box(root,42,.09,3.55,0,-.015,7.04,streetMaterial('asphalt'),false);
-  k.box(root,3.3,.095,19,10.37,-.012,.75,streetMaterial('asphalt'),false);
+  k.box(root,80,.09,3.55,0,-.015,7.04,streetMaterial('asphalt'),false);
+  k.box(root,3.3,.095,54,10.37,-.012,2.6,streetMaterial('asphalt'),false);
   tileInstances(root,k);
-  k.box(root,20.9,.10,.19,-1.8,.022,5.21,0xb8b0a0);
-  k.box(root,24.8,.13,.20,0,.018,8.91,0xb8b0a0);
-  for(let x=-19;x<8;x+=2.45)k.box(root,1.12,.014,.07,x,.039,7.04,0xf6e1b1,false);
+  k.box(root,80,.10,.19,0,.022,5.21,0xb8b0a0);
+  k.box(root,80,.13,.20,0,.018,8.91,0xb8b0a0);
+  for(let x=-38;x<38;x+=2.45)k.box(root,1.12,.014,.07,x,.039,7.04,0xf6e1b1,false);
   for(let z=5.67;z<8.7;z+=.49)k.box(root,1.31,.017,.25,7.9,.041,z,0xf7e6c9,false);
   for(let x=9.02;x<11.9;x+=.47)k.box(root,.24,.016,1.20,x,.042,4.57,0xf7e6c9,false);
 
@@ -343,9 +352,10 @@ export function buildStreetCartScene(){
     const h=4.5+(i%3)*1.05, w=5.0, d=4.1;
     building(root,k,{x,z:-16,w,d,h,color:[0xbcc1bc,0xd5cbb8,0xc1b3a1][i%3],trim:[0x686d63,0x677c83,0x8c7762][i%3],roof:i%2?'gable':'flat',windows:2});
   }
-  for(let x=-15;x<13;x+=3.1)k.box(root,1.42,.014,.08,x,.04,7.04,0xf2e7c6,false);
+
   const parked=vehicle(k,0x355c66);parked.rotation.y=Math.PI/2;parked.position.set(11.3,.04,1.5);root.add(parked);
   const car=vehicle(k,0xc57351);car.position.set(-12,.06,7.85);root.add(car);
+  const trolley=new THREE.Group();trolley.position.set(5.35,.04,-3.50);root.add(trolley);attachCafeModel(trolley,'trolley',1.40,null,Math.PI/2);
   const upgradeGroups=upgradeProps(root,k);
   const kioskMilestones=[];
   for(const level of [2,5,10,25]){
@@ -364,8 +374,8 @@ export function buildStreetStation(st,makeCup){
   const k=kit(),g=new THREE.Group();g.name='street_station_'+st.id;g.position.set(st.pos.x,.20,st.pos.z);
   const base=k.box(g,1.48,.73,.92,0,.365,0,streetMaterial('wood',0x698074));
   // Actual empty counter, not a floating locked pad. Drawers are integrated in the cabinet.
-  k.box(g,1.30,.54,.05,0,.35,.485,streetMaterial('wood',0x829d90),false);
-  k.box(g,.42,.06,.08,0,.58,.53,PALETTE.brass,false);
+  const drawer=k.box(g,1.30,.54,.05,0,.35,.485,streetMaterial('wood',0x829d90),false);
+  const handle=k.box(g,.42,.06,.08,0,.58,.53,PALETTE.brass,false);
   const top=k.box(g,1.58,.09,1.02,0,.78,0,streetMaterial('wood',0xf5e4c3));
   const machine=new THREE.Group();g.add(machine);
   const silver=k.mat(0xcbd2d0,.22,.81),dark=0x303330;
@@ -411,6 +421,25 @@ export function buildStreetStation(st,makeCup){
   const readyCup=makeCup(0xfff7e5,st.accent);readyCup.position.set(.52,.98,.38);readyCup.visible=false;g.add(readyCup);
   const lockPad=new THREE.Group();g.add(lockPad); // no phantom equipment on locked worktops
   const hitBox=new THREE.Mesh(new THREE.BoxGeometry(1.62,1.76,1.16),new THREE.MeshBasicMaterial({visible:false}));hitBox.position.y=.85;hitBox.userData={type:'station',stationId:st.id};g.add(hitBox);
-  g.userData={stationId:st.id,base,top,machine,trim,crown,led,readyCup,lockPad,tier2,street:true,bounce:0};
+  g.userData={stationId:st.id,base,drawer,handle,top,machine,trim,crown,led,readyCup,lockPad,tier2,street:true,bounce:0};
   return {group:g,hitBox};
+}
+
+// Reusable, styled cabinetry maintains the station IDs and tappable geometry
+// while upgraded venues use different real-world furnishings.
+const stationFinishCache=new Map();
+export function finishDetailedStation(group,locationId){
+  if(!stationFinishCache.has(locationId)){
+    const solid=(color,roughness=.5,metalness=.12)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+    const finishes={
+      street_cart:[streetMaterial('wood',0x698074),streetMaterial('wood',0x829d90),streetMaterial('wood',0xf5e4c3),solid(0xc89a53,.4,.5)],
+      cozy_cafe:[streetMaterial('wood',0x597a6c),solid(0x4c7366,.62),solid(0xece2d0,.32,.05),solid(0xad8b56,.38,.55)],
+      airport_lounge:[solid(0x8ca5ae,.31,.5),solid(0xb8c8ca,.26,.65),solid(0xe4e6dc,.32,.12),solid(0x647d82,.25,.65)],
+      rooftop_cafe:[streetMaterial('wood',0x454f49),solid(0x536c61,.55),solid(0xb5b6ad,.30,.16),solid(0xc7a870,.35,.6)],
+      beach_resort:[streetMaterial('wood',0xd0a775),streetMaterial('wood',0xd9b991),solid(0xf1e1c6,.41,.04),solid(0x9e845b,.4,.35)]
+    };
+    for(const [id,finish] of Object.entries(finishes))stationFinishCache.set(id,finish);
+  }
+  const [body,drawer,top,handle]=stationFinishCache.get(locationId);
+  group.userData.base.material=body;group.userData.drawer.material=drawer;group.userData.top.material=top;group.userData.handle.material=handle;
 }

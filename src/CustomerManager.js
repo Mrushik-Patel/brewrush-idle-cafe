@@ -21,10 +21,10 @@ export class CustomerManager {
   }
 
   _queueSlot(index) {
-    const cols = this.sceneMgr.isStreet ? 6 : 5;
+    const cols = this.sceneMgr.usesDetailedWorld ? 6 : 5;
     const col = index % cols;
     const row = Math.floor(index / cols);
-    return this.sceneMgr.isStreet ? {x:-2.9+col*1.16,z:1.83+row*.94} : { x: -2.4 + col * 1.15, z: 1.9 + row * 1.05 };
+    return this.sceneMgr.usesDetailedWorld ? {x:-2.9+col*1.16,z:1.83+row*.94} : { x: -2.4 + col * 1.15, z: 1.9 + row * 1.05 };
   }
 
   _pickUnlockedStation(gameState) {
@@ -37,7 +37,7 @@ export class CustomerManager {
     if (active >= maxQueue) return;
 
     const i = this.nextId++;
-    const make = this.sceneMgr.isStreet ? makeRealisticCharacter : makeCartoonCharacter;
+    const make = this.sceneMgr.usesDetailedWorld ? makeRealisticCharacter : makeCartoonCharacter;
     const mesh = make({
       shirt: SHIRTS[i % SHIRTS.length],
       skin: SKINS[i % SKINS.length],
@@ -160,7 +160,7 @@ export class CustomerManager {
       if (c.state === 'queued' || c.state === 'waiting') {
         const pos = c.mesh.position.clone();
         // Hold interaction bubbles steady while characters bounce in place.
-        pos.y = this.sceneMgr.isStreet ? 1.94 : 1.70;
+        pos.y = this.sceneMgr.usesDetailedWorld ? 1.94 : 1.70;
         const screen = this.sceneMgr.projectToScreen(pos);
         if (screen.visible) {
           out.push({

@@ -424,7 +424,7 @@ function renderSheetContent() {
           <div class="row-icon">${uiIcon(def.id)}</div>
           <div class="row-info">
             <h4>${def.name} (${lvl}/${def.maxLevel})</h4>
-            <p>${def.desc}${sceneMgr.isStreet ? (def.id==='seating'?' · Builds patio furniture':def.id==='decor'?' · Adds landscaping':def.id==='beans'?' · Stock shelf upgrades':' · Boiler equipment upgrades') : ''}</p>
+            <p>${def.desc}${sceneMgr.usesDetailedWorld ? (def.id==='seating'?' · Builds patio furniture':def.id==='decor'?' · Adds landscaping':def.id==='beans'?' · Stock shelf upgrades':' · Boiler equipment upgrades') : ''}</p>
           </div>
         </div>
         <button class="btn btn-sage" ${!isMax && state.cash >= cost ? '' : 'disabled'}>
@@ -529,27 +529,51 @@ function renderAll() {
 
 // ---------- Screen-Space Overlays ----------
 
+let overlayHudBottom=55,overlayObjectiveRect=null,overlayLayoutAt=-Infinity;
 function syncOverlays() {
+  // Keep a projected interaction out of the HUD/tutorial on short phone
+  // viewports. The world anchor remains unchanged; only its screen marker moves.
+  const now=performance.now();
+  if(now-overlayLayoutAt>250){
+    overlayLayoutAt=now;
+    overlayHudBottom=document.getElementById('hud-top').getBoundingClientRect().bottom;
+    const objective=document.getElementById('objective-banner');
+    overlayObjectiveRect=objective.classList.contains('hidden')?null:objective.getBoundingClientRect();
+  }
+  const safeY=(ov,h)=>Math.max(ov.y,overlayHudBottom+h+4,
+    overlayObjectiveRect && ov.x>=overlayObjectiveRect.left-28 && ov.x<=overlayObjectiveRect.right+28?overlayObjectiveRect.bottom+h+5:0);
   // Customer order bubbles
+  // Multiple customers ordering the same product share its order marker.
+  // No orders are merged economically; this is only the compact HUD.
+  const orders=new Map();
+  for(const bubble of customerMgr.getOrderBubbles()){
+    const existing=orders.get(bubble.stationId);
+    if(existing)existing.count++;
+    else orders.set(bubble.stationId,{...bubble,count:1});
+  }
   const seenCust = new Set();
-  for (const ov of customerMgr.getOrderBubbles()) {
-    seenCust.add(ov.id);
-    let el = orderEls.get(ov.id);
+  for (const ov of orders.values()) {
+    seenCust.add(ov.stationId);
+    let el = orderEls.get(ov.stationId);
     if (!el) {
       el = document.createElement('button');
       el.className = 'order-bubble';
       el.onclick = () => handleStationTap(ov.stationId);
       overlayLayer.appendChild(el);
-      orderEls.set(ov.id, el);
+      orderEls.set(ov.stationId, el);
     }
     el.classList.toggle('waiting', ov.waiting);
     el.style.left = `${ov.x}px`;
-    el.style.top = `${ov.y}px`;
+    el.style.top = `${safeY(ov,36)}px`;
     if (el.dataset.station !== ov.stationId) {
       el.dataset.station = ov.stationId;
-      el.innerHTML = stationIcon(ov.stationId);
-      el.setAttribute('aria-label', 'Prepare ' + (STATIONS.find(st => st.id === ov.stationId)?.name || 'order'));
+      el.innerHTML = stationIcon(ov.stationId)+'<span class="order-count hidden"></span>';
     }
+    const count=el.querySelector('.order-count');
+    if(count.textContent!==String(ov.count))count.textContent=ov.count;
+    count.classList.toggle('hidden',ov.count<2);
+    const label='Prepare '+(STATIONS.find(st=>st.id===ov.stationId)?.name||'order')+' ('+ov.count+' waiting)';
+    if(el.getAttribute('aria-label')!==label)el.setAttribute('aria-label',label);
   }
   for (const [id, el] of orderEls.entries()) {
     if (!seenCust.has(id)) {
@@ -572,7 +596,7 @@ function syncOverlays() {
       stationBarEls.set(ov.id, el);
     }
     el.style.left = `${ov.x}px`;
-    el.style.top = `${ov.y}px`;
+    el.style.top = `${safeY(ov,34)}px`;
     if (el.dataset.state !== ov.state) {
       el.dataset.state = ov.state;
       const ready = ov.state === 'ready';
@@ -634,6 +658,23 @@ document.querySelectorAll('.bulk-btn').forEach((b) => {
     renderSheetContent();
   });
 });
+
+const fullscreenBtn=document.getElementById('btn-fullscreen');
+if(document.fullscreenEnabled && document.documentElement.requestFullscreen){
+  fullscreenBtn.classList.remove('hidden');
+  fullscreenBtn.addEventListener('click',async()=>{
+    try{
+      if(document.fullscreenElement)await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    }catch{showToast('Fullscreen unavailable in this browser. Open in Chrome.');}
+  });
+  document.addEventListener('fullscreenchange',()=>{
+    const active=!!document.fullscreenElement;
+    fullscreenBtn.setAttribute('aria-label',active?'Exit full screen':'Full screen');
+    fullscreenBtn.setAttribute('title',active?'Exit full screen':'Full screen');
+    fullscreenBtn.setAttribute('aria-pressed',String(active));
+  });
+}
 
 document.getElementById('btn-cam-reset').addEventListener('click', () => {
   audio.playClick();

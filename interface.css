@@ -199,3 +199,24 @@ button:focus-visible {outline:2px solid #d4b877;outline-offset:2px;}
   .modal-card{padding:12px;}.setting-list{margin:8px 0;gap:5px;}.setting-row{min-height:38px;padding:5px 8px;}
 }
 @media (prefers-reduced-motion:reduce){.btn,.nav-btn,.circle-btn{transition:none;}}
+
+/* Short real phone viewports with browser chrome, including 3:1 aspect.
+   Order indicators share one marker per product so queues don't hide the café. */
+#btn-fullscreen {display:none;}
+@media (pointer:coarse), (orientation:landscape) and (max-height:430px) {
+  #btn-fullscreen:not(.hidden){display:grid;}
+}
+.order-bubble .order-count{position:absolute;right:-8px;top:-6px;background:#426b53;color:#fff;border:1px solid #e1e9d7;border-radius:9px;min-width:16px;height:16px;display:grid;place-items:center;font-size:.63rem;padding:0 3px;box-shadow:0 1px 3px #20362b55;}
+@media (orientation:landscape) and (max-height:350px) {
+  #hud-top{gap:4px;}
+  .pill{min-height:36px;}
+  .circle-btn:not(.sm-btn){width:35px;height:36px;}
+  .circle-btn .ui-icon{width:24px;height:24px;}
+  .empire-button{min-height:36px;padding:4px 6px;}
+  .objective-banner{top:max(45px,calc(env(safe-area-inset-top) + 40px));font-size:.62rem;max-width:48vw;}
+  #bottom-nav{width:min(355px,54vw);gap:4px;}
+  .nav-btn{min-height:46px;padding:3px 2px;}.nav-btn .ui-icon{width:26px;height:26px;}.nav-btn small{font-size:.62rem;}
+  .boost-fab{min-height:42px;padding:4px 8px;}.boost-fab .ui-icon{width:25px;height:25px;}
+  .order-bubble{min-width:32px;min-height:30px;padding:2px 3px;}.order-bubble .ui-icon{width:26px;height:26px;}
+  #bottom-sheet{bottom:max(54px,calc(env(safe-area-inset-bottom) + 49px));max-height:calc(100dvh - 105px);}
+}

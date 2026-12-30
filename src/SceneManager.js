@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { STATIONS, GRAPHICS_PRESETS } from './config.js';
 import { CameraController } from './CameraController.js';
 import { buildLocationEnvironment, buildDetailedStationVisual } from './LocationBuilders.js';
-import { buildStreetCartScene, buildStreetStation } from './StreetCartScene.js';
+import { buildStreetCartScene, buildStreetStation, finishDetailedStation } from './StreetCartScene.js';
+import { buildDetailedLocation } from './DetailedLocations.js';
 import { makeOutdoorReflection, loadPhotographicSky } from './StreetMaterials.js';
 import { makeStreetCharacter } from './StreetCharacter.js';
 
@@ -272,18 +273,12 @@ export class SceneManager {
     this.streetSky=loadPhotographicSky((probe,sky)=>{
       if(this.streetReflection)this.streetReflection.dispose();
       this.streetReflection=probe;this.streetSky=sky;
-      if(this.isStreet){this.scene.environment=probe;this.scene.background=sky;}
+      if(this.usesDetailedWorld){this.scene.environment=probe;this.scene.background=sky;}
     });
-    const beforeEnvironment = new Set(this.scene.children);
-    this._buildEnvironment();
-    this.legacyEnvironment = new THREE.Group();
-    this.legacyEnvironment.name = 'legacy_cafe_environment';
-    for (const child of [...this.scene.children]) if (!beforeEnvironment.has(child)) this.legacyEnvironment.add(child);
-    this.scene.add(this.legacyEnvironment);
-    this.legacyCar = this.streetCar;
-    this._buildStations();
-    this.legacyStations = this.stationMeshes;
-    this.legacyHitTargets = this.stationHitTargets;
+    // Only the current detailed world is allocated. The old legacy builders
+    // remain in source for reference but are no longer instantiated.
+    this.locationGroup = null;
+    this.usesDetailedWorld = true;
     this.streetStations = new Map();
     this.streetHitTargets = [];
     this.streetStationGroup = new THREE.Group();
@@ -294,20 +289,17 @@ export class SceneManager {
       this.streetStationGroup.add(group);
     }
     this.scene.add(this.streetStationGroup);
-    const street = buildStreetCartScene();
-    this.streetEnvironment = street.root;
-    this.cartCar = street.car;
-    this.streetUpgradeGroups = street.upgradeGroups;
-    this.kioskMilestones = street.kioskMilestones;
-    this.scene.add(this.streetEnvironment);
+    this.stationMeshes=this.streetStations;
+    this.stationHitTargets=this.streetHitTargets;
+    this.streetCar=null;
     this.ambientPedestrians = [
       {mesh:makeRealisticCharacter({shirt:0xc77851,skin:0xb67d56,hair:0x3b2416}),x:-11.4,z:4.52,direction:1},
       {mesh:makeRealisticCharacter({shirt:0x7f8cbd,skin:0xf2c6a0,hair:0x7f4f24}),x:8.6,z:2.84,direction:-1}
     ];
-    for (const walker of this.ambientPedestrians) { walker.mesh.scale.setScalar(.94); this.streetEnvironment.add(walker.mesh); }
+    for (const walker of this.ambientPedestrians) { walker.mesh.scale.setScalar(.94); this.scene.add(walker.mesh); }
     this.ownerAvatar = makeRealisticCharacter({shirt:0xf6e9d4,apron:0x437b75,hat:true,skin:0xdca57c});
     this.ownerAvatar.position.set(-3.5,.20,-.46);
-    this.streetEnvironment.add(this.ownerAvatar);
+    this.scene.add(this.ownerAvatar);
     this._buildVipInvestor();
     this.setQuality('medium');
     this._bindEvents();
@@ -317,7 +309,8 @@ export class SceneManager {
   setQuality(level) {
     this.quality = GRAPHICS_PRESETS[level] ? level : 'medium';
     const preset = GRAPHICS_PRESETS[this.quality];
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.dpr));
+    const mobile=window.matchMedia?.("(pointer: coarse)").matches || this.container.clientHeight<440;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.dpr, mobile && this.quality==="medium" ? 1.25 : preset.dpr));
     this.renderer.shadowMap.enabled = preset.shadows;
     this.sunLight.castShadow = preset.shadows;
     const mapSize=this.quality==='high'?2048:1024;
@@ -856,47 +849,59 @@ export class SceneManager {
   }
 
   applyLocation(loc) {
-    const street = loc.id === 'street_cart';
-    this.isStreet = street;
-    this.scene.background=street&&this.streetSky?this.streetSky:new THREE.Color(street?0xabc5d6:loc.skyColor);
-    this.scene.environment=street?this.streetReflection:null;
-    this.scene.environmentIntensity=street?.46:1;
+    const street=loc.id==='street_cart';
+    this.isStreet=street;
+    this.usesDetailedWorld=true;
+    if(this.activeLocationId!==loc.id || !this.locationGroup){
+      // Finish in-flight construction and remove temporary effects before
+      // disposing the old scene. Shared texture/material caches survive.
+      for(const [group,a] of this.constructionAnimations){
+        group.scale.copy(a.base);
+        if(a.scaffold){this.scene.remove(a.scaffold);disposeCharacter(a.scaffold);}
+      }
+      this.constructionAnimations.clear();
+      for(const p of this.particles){this.scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();}
+      this.particles.length=0;
+      if(this.locationGroup){
+        this.scene.remove(this.locationGroup);
+        const geometries=new Set(),materials=new Set(),textures=new Set();
+        this.locationGroup.traverse(o=>{
+          o.userData.modelDisposed=true;
+          if(o.geometry&&!o.geometry.userData.sharedModel)geometries.add(o.geometry);
+          for(const m of Array.isArray(o.material)?o.material:[o.material]){
+            if(!m||m.userData.sharedStreetAsset)continue;
+            materials.add(m);
+            for(const name of ['map','normalMap','roughnessMap','alphaMap','metalnessMap'])if(m[name])textures.add(m[name]);
+          }
+        });
+        geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());
+      }
+      const next=street?buildStreetCartScene():buildDetailedLocation(loc.id);
+      this.locationGroup=next.root;
+      this.streetCar=next.car;
+      this.streetUpgradeGroups=next.upgradeGroups;
+      this.kioskMilestones=next.kioskMilestones;
+      this.activeLocationId=loc.id;
+      this.scene.add(next.root);
+    }
+    this.scene.background=this.streetSky||new THREE.Color(loc.skyColor);
+    this.scene.environment=this.streetReflection;
+    this.scene.environmentIntensity=loc.id==='airport_lounge'?.64:.49;
     this.scene.backgroundIntensity=1;
-    this.scene.fog.color.setHex(street?0x9eb7c5:loc.skyColor);
-    this.scene.fog.near=street?35:22;this.scene.fog.far=street?80:52;
-    this.hemi.color.setHex(street?0xc4def1:0xfff9f0);this.hemi.groundColor.setHex(street?0x8d8174:0xa29c87);this.hemi.intensity=street?.28:1.03;
-    this.sunLight.color.setHex(street?0xffdfb7:0xfff2dc);this.sunLight.intensity=street?2.25:1.55;
-    this.sunLight.position.set(street?-10:12,street?16:18,street?11:12);
-    this.sunLight.shadow.normalBias=street?.013:0;
-    this.renderer.toneMappingExposure=street?.91:1.06;
-    this.groundMat.color.setHex(loc.groundColor);
-    if (this.awningMat.map) this.awningMat.map.dispose();
-    this.awningMat.map = createAwningTex(loc.awningA, loc.awningB);
-    this.awningMat.needsUpdate = true;
-    this.legacyEnvironment.visible = !street;
-    this.streetEnvironment.visible = street;
-    this.streetStationGroup.visible = street;
-    for (const group of this.legacyStations.values()) group.visible = !street;
-    this.stationMeshes = street ? this.streetStations : this.legacyStations;
-    this.stationHitTargets = street ? this.streetHitTargets : this.legacyHitTargets;
-    this.streetCar = street ? this.cartCar : this.legacyCar;
-    if (this.locationGroup) {
-      this.scene.remove(this.locationGroup);
-      const resources = new Set();
-      this.locationGroup.traverse(obj => {
-        if (obj.geometry) resources.add(obj.geometry);
-        for (const mat of Array.isArray(obj.material) ? obj.material : [obj.material]) {
-          if (mat) { if (mat.map) resources.add(mat.map); resources.add(mat); }
-        }
-      });
-      resources.forEach(resource => resource.dispose());
-      this.locationGroup = null;
-    }
-    if (!street) {
-      this.locationGroup = buildLocationEnvironment(loc.id);
-      this.scene.add(this.locationGroup);
-    }
-    this.cameraCtrl.setStreetLayout(street);
+    this.scene.fog.color.setHex(loc.id==='rooftop_cafe'?0xb9b5ad:0xa7bcc8);
+    this.scene.fog.near=35;this.scene.fog.far=82;
+    this.hemi.color.setHex(0xc4def1);this.hemi.groundColor.setHex(0x8d8174);this.hemi.intensity=loc.id==='airport_lounge'?.55:.32;
+    this.sunLight.color.setHex(loc.id==='rooftop_cafe'?0xffc794:0xffdfb7);
+    this.sunLight.intensity=loc.id==='airport_lounge'?1.74:2.25;
+    this.sunLight.position.set(-10,16,11);
+    this.sunLight.shadow.normalBias=.013;
+    this.renderer.toneMappingExposure=loc.id==='airport_lounge'?.99:.94;
+    this.stationMeshes=this.streetStations;this.stationHitTargets=this.streetHitTargets;
+    for(const g of this.stationMeshes.values())finishDetailedStation(g,loc.id);
+    this.cameraCtrl.setStreetLayout(true);
+    // The same front service lane is preserved for compatibility with saved
+    // stations and the current queue simulation; no agents walk into scenery.
+    for(const walker of this.ambientPedestrians)walker.mesh.visible=true;
   }
 
   syncStations(stationLevels, readyMap = {}) {
@@ -929,16 +934,16 @@ export class SceneManager {
         const was=group.visible;
         group.visible=level>=group.userData.upgradeThreshold;
         if(group.visible) newest=group;
-        if(this.isStreet && changedId===type && group.visible&&!was)this.animateConstruction(group,group.position.clone().add(new THREE.Vector3(0,.45,0)),true);
+        if(this.usesDetailedWorld && changedId===type && group.visible&&!was)this.animateConstruction(group,group.position.clone().add(new THREE.Vector3(0,.45,0)),true);
       }
-      if(this.isStreet && changedId===type && newest && !this.constructionAnimations.has(newest)){
+      if(this.usesDetailedWorld && changedId===type && newest && !this.constructionAnimations.has(newest)){
         this.animateConstruction(newest,newest.position.clone().add(new THREE.Vector3(0,.45,0)),false);
       }
     }
   }
 
   upgradeStation(stationId, unlocked=false, previousLevel=0, nextLevel=0) {
-    if(this.isStreet && stationId==='espresso'){
+    if(this.usesDetailedWorld && stationId==='espresso'){
       for(const milestone of this.kioskMilestones){const threshold=milestone.userData.upgradeThreshold;if(previousLevel<threshold&&nextLevel>=threshold)this.animateConstruction(milestone,milestone.position.clone().add(new THREE.Vector3(0,.65,0)),true);}
     }
     const g=this.stationMeshes.get(stationId);
@@ -1041,6 +1046,7 @@ export class SceneManager {
 
   _bindEvents() {
     window.addEventListener('resize', () => this.resize());
+    document.addEventListener('fullscreenchange', () => this.resize());
     this.renderer.domElement.addEventListener('pointerup', (e) => {
       if (this.cameraCtrl.dragMoved) return;
       const rect = this.renderer.domElement.getBoundingClientRect();
@@ -1089,7 +1095,7 @@ export class SceneManager {
       group.scale.copy(a.base).multiplyScalar(factor);
       if(t>=1){group.scale.copy(a.base);if(a.scaffold){this.scene.remove(a.scaffold);disposeCharacter(a.scaffold);}this.constructionAnimations.delete(group);}
     }
-    if (this.isStreet) {
+    if (this.usesDetailedWorld) {
       this.ownerAvatar.userData.rightArm.rotation.x = Math.sin(this.clock * 2.6) * .22;
       for (const walker of this.ambientPedestrians) {
         walker.x += dt * walker.direction * .75;
@@ -1108,8 +1114,8 @@ export class SceneManager {
     // Passing street vehicle loop
     if (this.streetCar) {
       this.streetCar.position.x += dt * 3.4;
-      this.streetCar.position.y = (this.isStreet ? 0.06 : -0.05) + Math.sin(this.clock * 14) * 0.015;
-      const limit = this.isStreet ? 12.6 : 16;
+      this.streetCar.position.y = .06 + Math.sin(this.clock * 14) * 0.015;
+      const limit = 24;
       if (this.streetCar.position.x > limit) {
         this.streetCar.position.x = -limit;
       }
