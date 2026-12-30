@@ -197,12 +197,13 @@ function handleStationTap(stationId) {
 }
 
 function onVipClicked() {
-  if (!vipActive) return;
-  const offer = Math.max(120, Math.floor(economy.getAutomatedIncomePerSec(state) * 40));
+  if (!vipActive || Date.now() < (state.vipRewardAvailableAt||0)) return;
+  const offer = Math.min(300*(state.locationIndex+1)**2,Math.max(80,Math.floor(economy.getActiveAutomatedRate(state,false)*25)));
   adService.showRewarded(`VIP Investor: +$${formatMoney(offer)}`, {
     onReward: () => {
       vipActive = false;
-      vipTimer = 55;
+      vipTimer = 60;
+      state.vipRewardAvailableAt=Date.now()+10*60*1000;
       sceneMgr.setVipVisible(false);
       audio.playUnlock();
       state.cash += offer;
@@ -233,6 +234,9 @@ function getMissionProgress(m) {
   if (m.type === 'station_espresso') return state.stations.espresso || 0;
   if (m.type === 'station_iced_latte') return state.stations.iced_latte || 0;
   if (m.type === 'upgrade_seating') return state.upgrades.seating || 0;
+  if(m.type==='location')return state.locationIndex||0;
+  if(m.type==='property_count')return empireMgr.ensure(state).ownedProperties.length;
+  if(m.type==='factory_count')return Object.values(empireMgr.ensure(state).facilities).filter(n=>n>0).length;
   if (m.type === 'staff_total') return Object.values(state.staff).reduce((a, b) => a + b, 0);
   return 0;
 }
@@ -251,6 +255,7 @@ function renderObjectiveBanner() {
       txt.textContent = `✅ ${nextMission.label}`;
       btn.classList.remove('hidden');
       btn.onclick = () => {
+        if(state.claimedMissions.includes(nextMission.id)||getMissionProgress(nextMission)<nextMission.target)return;
         state.claimedMissions.push(nextMission.id);
         state.cash += nextMission.rewardCash;
         state.gems += nextMission.rewardGems;
@@ -280,7 +285,7 @@ function renderObjectiveBanner() {
 
 function renderHud() {
   document.getElementById('hud-cash').textContent = formatMoney(state.cash);
-  document.getElementById('hud-rate').textContent = `+${formatMoney(economy.getAutomatedIncomePerSec(state))}/s`;
+  document.getElementById('hud-rate').textContent = `+${formatMoney(economy.getAutomatedIncomePerSec(state)+empireMgr.getPassiveEmpireRate(state))}/s`;
   document.getElementById('hud-gems').textContent = state.gems;
 
   const loc = economy.getLocation(state);
@@ -296,8 +301,8 @@ function renderHud() {
   document.getElementById('timer-profit').textContent = pLeft > 0 ? formatDuration(pLeft) : 'AD';
   document.getElementById('timer-rush').textContent = rLeft > 0 ? formatDuration(rLeft) : 'AD';
 
-  const canStaff = STAFF_DEFS.some((d) => (state.staff[d.id] || 0) < d.maxLevel && state.cash >= economy.getStaffCost(d, state.staff[d.id] || 0));
-  const canUpg = UPGRADE_DEFS.some((d) => (state.upgrades[d.id] || 0) < d.maxLevel && state.cash >= economy.getUpgradeCost(d, state.upgrades[d.id] || 0));
+  const canStaff = STAFF_DEFS.some((d) => (state.staff[d.id] || 0) < d.maxLevel && state.cash >= economy.getStaffCost(d, state.staff[d.id] || 0) && !economy.getStaffRequirement(d,state.staff[d.id]||0,state));
+  const canUpg = UPGRADE_DEFS.some((d) => (state.upgrades[d.id] || 0) < d.maxLevel && state.cash >= economy.getUpgradeCost(d, state.upgrades[d.id] || 0) && !economy.getUpgradeRequirement(d,state.upgrades[d.id]||0,state));
   document.getElementById('dot-staff').classList.toggle('hidden', !canStaff);
   document.getElementById('dot-upgrades').classList.toggle('hidden', !canUpg);
 
@@ -311,12 +316,12 @@ function sheetSignature() {
   let data = [];
   if (activeTab === 'stations') data = STATIONS.map(st => {
     const lvl = state.stations[st.id] || 0;
-    const bulk = economy.getBulkUpgrade(st,lvl,bulkMode,state.cash);
-    return [lvl,bulk.count,bulk.cost,canAfford(bulk.cost),economy.getStationPrice(st,state),economy.getStationPrepTime(st,state)];
+    const bulk = economy.getBulkUpgrade(st,lvl,bulkMode,state.cash,economy.getStationLimit(state));
+    return [lvl,bulk.count,bulk.cost,canAfford(bulk.cost),economy.getStationUnlockRequirement(st,state),economy.getStationPrice(st,state),economy.getStationPrepTime(st,state)];
   });
-  if (activeTab === 'staff') data = STAFF_DEFS.map(d=>[state.staff[d.id]||0,canAfford(economy.getStaffCost(d,state.staff[d.id]||0))]);
-  if (activeTab === 'upgrades') data = UPGRADE_DEFS.map(d=>[state.upgrades[d.id]||0,canAfford(economy.getUpgradeCost(d,state.upgrades[d.id]||0))]);
-  if (activeTab === 'cities') data = [state.locationIndex,...LOCATIONS.map(loc=>canAfford(loc.unlockCost))];
+  if (activeTab === 'staff') data = STAFF_DEFS.map(d=>[state.staff[d.id]||0,canAfford(economy.getStaffCost(d,state.staff[d.id]||0)),economy.getStaffRequirement(d,state.staff[d.id]||0,state)]);
+  if (activeTab === 'upgrades') data = UPGRADE_DEFS.map(d=>[state.upgrades[d.id]||0,canAfford(economy.getUpgradeCost(d,state.upgrades[d.id]||0)),economy.getUpgradeRequirement(d,state.upgrades[d.id]||0,state)]);
+  if (activeTab === 'cities') data = [state.locationIndex,...LOCATIONS.map((loc,idx)=>[canAfford(loc.unlockCost),economy.getCityRequirement(state,idx)])];
   if (activeTab === 'shop') data = [state.gems,state.noAds];
   return JSON.stringify([activeTab,bulkMode,data]);
 }
@@ -331,14 +336,16 @@ function renderSheetContent() {
 
   bulkEl.classList.toggle('hidden', activeTab !== 'stations');
   document.getElementById('sheet-title').textContent = activeTab.charAt(0).toUpperCase() + activeTab.slice(1);
-  document.getElementById('sheet-subtitle').textContent = ({stations:'Equipment & menu',staff:'Build your café team',upgrades:'Improve your café',cities:'Expand to new locations',shop:'Optional rewards & boosts'})[activeTab] || '';
+  const buildNext=[2,5,10,18,25,40,60,85].find(n=>n>(state.stations.espresso||0));
+  document.getElementById('sheet-subtitle').textContent = ({stations:buildNext?'Next construction: Espresso Lv '+buildNext:'Fully developed equipment',staff:'Build your café team',upgrades:'Improve your café',cities:'Expand to new locations',shop:'Optional rewards & boosts'})[activeTab] || '';
   wrap.innerHTML = '';
 
   if (activeTab === 'stations') {
     STATIONS.forEach((st) => {
       const lvl = state.stations[st.id] || 0;
-      const bulk = economy.getBulkUpgrade(st, lvl, bulkMode, state.cash);
-      const canBuy = state.cash >= bulk.cost;
+      const bulk = economy.getBulkUpgrade(st, lvl, bulkMode, state.cash,economy.getStationLimit(state));
+      const requirement=economy.getStationUnlockRequirement(st,state);
+      const canBuy = !requirement && !bulk.capped && state.cash >= bulk.cost;
       const card = document.createElement('div');
       card.className = 'row-card';
       card.innerHTML = `
@@ -346,15 +353,15 @@ function renderSheetContent() {
           <div class="row-icon">${uiIcon(st.id)}</div>
           <div class="row-info">
             <h4>${st.name} ${lvl > 0 ? `Lv ${lvl}` : '(Locked)'}</h4>
-            <p>${lvl > 0 ? `$${formatMoney(economy.getStationPrice(st, state))} · ${economy.getStationPrepTime(st, state).toFixed(1)}s` : `Base $${st.basePrice} · ${st.basePrepTime}s`}</p>
+            <p>${lvl > 0 ? `$${formatMoney(economy.getStationPrice(st, state))} · ${economy.getStationPrepTime(st, state).toFixed(1)}s` : `Base $${st.basePrice} · ${st.basePrepTime}s`}${requirement?' · '+requirement:''}</p>
           </div>
         </div>
         <button class="btn ${bulk.isUnlock ? 'btn-amber' : 'btn-sage'}" ${canBuy ? '' : 'disabled'}>
-          ${bulk.isUnlock ? `Unlock $${formatMoney(bulk.cost)}` : `+${bulk.count} · $${formatMoney(bulk.cost)}`}
+          ${bulk.capped ? 'Local max' : requirement ? 'Locked' : bulk.isUnlock ? `Unlock $${formatMoney(bulk.cost)}` : `+${bulk.count} · $${formatMoney(bulk.cost)}`}
         </button>
       `;
       card.querySelector('button').onclick = () => {
-        if (state.cash < bulk.cost) return;
+        if (!canBuy || state.cash < bulk.cost || economy.getStationUnlockRequirement(st,state)) return;
         state.cash -= bulk.cost;
         state.stations[st.id] = lvl + bulk.count;
         if (bulk.isUnlock) {
@@ -383,6 +390,7 @@ function renderSheetContent() {
       const lvl = state.staff[def.id] || 0;
       const isMax = lvl >= def.maxLevel;
       const cost = economy.getStaffCost(def, lvl);
+      const requirement = economy.getStaffRequirement(def,lvl,state);
       const card = document.createElement('div');
       card.className = 'row-card';
       card.innerHTML = `
@@ -390,15 +398,15 @@ function renderSheetContent() {
           <div class="row-icon">${staffIcon(def.id)}</div>
           <div class="row-info">
             <h4>${def.name} (${lvl}/${def.maxLevel})</h4>
-            <p>${def.role}</p>
+            <p>${def.role}${requirement?' · '+requirement:''}</p>
           </div>
         </div>
-        <button class="btn btn-sage" ${!isMax && state.cash >= cost ? '' : 'disabled'}>
-          ${isMax ? 'MAX' : `$${formatMoney(cost)}`}
+        <button class="btn btn-sage"  ${!isMax && !requirement && state.cash >= cost ? '' : 'disabled'}>
+          ${isMax ? 'MAX' : requirement?'Locked':`$${formatMoney(cost)}`}
         </button>
       `;
       card.querySelector('button').onclick = () => {
-        if (isMax || state.cash < cost) return;
+        if (isMax || economy.getStaffRequirement(def,lvl,state) || state.cash < cost) return;
         state.cash -= cost;
         state.staff[def.id] = lvl + 1;
         audio.playUnlock();
@@ -417,6 +425,7 @@ function renderSheetContent() {
       const lvl = state.upgrades[def.id] || 0;
       const isMax = lvl >= def.maxLevel;
       const cost = economy.getUpgradeCost(def, lvl);
+      const requirement=economy.getUpgradeRequirement(def,lvl,state);
       const card = document.createElement('div');
       card.className = 'row-card';
       card.innerHTML = `
@@ -424,15 +433,15 @@ function renderSheetContent() {
           <div class="row-icon">${uiIcon(def.id)}</div>
           <div class="row-info">
             <h4>${def.name} (${lvl}/${def.maxLevel})</h4>
-            <p>${def.desc}${sceneMgr.usesDetailedWorld ? (def.id==='seating'?' · Builds patio furniture':def.id==='decor'?' · Adds landscaping':def.id==='beans'?' · Stock shelf upgrades':' · Boiler equipment upgrades') : ''}</p>
+            <p>${def.desc}${sceneMgr.usesDetailedWorld ? (def.id==='seating'?' · Builds patio furniture':def.id==='decor'?' · Adds landscaping':def.id==='beans'?' · Stock shelf upgrades':' · Boiler equipment upgrades') : ''}${requirement?' · '+requirement:''}</p>
           </div>
         </div>
-        <button class="btn btn-sage" ${!isMax && state.cash >= cost ? '' : 'disabled'}>
-          ${isMax ? 'MAX' : `$${formatMoney(cost)}`}
+        <button class="btn btn-sage" ${!isMax && !requirement && state.cash >= cost ? '' : 'disabled'}>
+          ${isMax ? 'MAX' : requirement?'Locked':`$${formatMoney(cost)}`}
         </button>
       `;
       card.querySelector('button').onclick = () => {
-        if (isMax || state.cash < cost) return;
+        if (isMax || economy.getUpgradeRequirement(def,lvl,state) || state.cash < cost) return;
         state.cash -= cost;
         state.upgrades[def.id] = lvl + 1;
         audio.playUpgrade();
@@ -449,6 +458,7 @@ function renderSheetContent() {
       const isCurrent = idx === state.locationIndex;
       const isNext = idx === state.locationIndex + 1;
       const done = idx < state.locationIndex;
+      const requirement = isNext?economy.getCityRequirement(state,idx):'';
       const card = document.createElement('div');
       card.className = 'row-card';
       card.innerHTML = `
@@ -456,7 +466,7 @@ function renderSheetContent() {
           <div class="row-icon">${locationIcon(loc.id)}</div>
           <div class="row-info">
             <h4>${loc.name} · ${loc.multiplier}×</h4>
-            <p>${loc.desc}</p>
+            <p>${loc.desc}${requirement?' · '+requirement:''}</p>
           </div>
         </div>
         ${
@@ -464,20 +474,20 @@ function renderSheetContent() {
             ? '<span class="lvl-tag">ACTIVE</span>'
             : done
             ? '<span class="lvl-tag" style="background:#5f8d65">PASSIVE</span>'
-            : `<button class="btn btn-amber" ${isNext && state.cash >= loc.unlockCost ? '' : 'disabled'}>${
-                isNext ? `$${formatMoney(loc.unlockCost)}` : 'Locked'
+            : `<button class="btn btn-amber" ${isNext && !requirement && state.cash >= loc.unlockCost ? '' : 'disabled'}>${
+                isNext && !requirement ? `$${formatMoney(loc.unlockCost)}` : 'Locked'
               }</button>`
         }
       `;
       const b = card.querySelector('button');
       if (b && isNext) {
         b.onclick = () => {
-          if (state.cash < loc.unlockCost) return;
+          if (state.cash < loc.unlockCost || economy.getCityRequirement(state,idx)) return;
           const prevLoc = economy.getLocation(state);
-          const prevPassive = Math.floor(economy.getAutomatedIncomePerSec(state) * 0.25);
-          state.locationProgress[prevLoc.id] = { passiveRate: prevPassive };
+          const prevPassive = Math.floor(economy.getActiveAutomatedRate(state,false) * .25);
+          state.locationProgress[prevLoc.id] = { ...(state.locationProgress[prevLoc.id]||{}),passiveRate: prevPassive,stations:{...state.stations},staff:{...state.staff},upgrades:{...state.upgrades} };
           state.locationIndex = idx;
-          state.cash = 50;
+          state.cash = Math.max(50,state.cash-loc.unlockCost);
           state.stations = { espresso: 1, iced_latte: 0, croissant: 0, matcha: 0, frappe: 0, desserts: 0 };
           state.staff = { barista: 0, waiter: 0, cashier: 0, manager: 0 };
           customerMgr.clear();
@@ -812,6 +822,7 @@ document.getElementById('btn-reset-save').addEventListener('click', () => {
   state = saveMgr.reset();
   customerMgr.clear();
   stationMgr.resetRuntime();
+  if(sceneMgr.districtScene)returnToCafe();
   sceneMgr.applyLocation(economy.getLocation(state));
   stationMgr.syncWithState(state);
   staffMgr.syncWithState(state);
@@ -842,9 +853,7 @@ function loop(now) {
   const empirePassive = empireMgr.getPassiveEmpireRate(state);
   if (empirePassive > 0) state.cash += empirePassive * dt;
 
-  Object.values(state.locationProgress || {}).forEach((lp) => {
-    if (lp && lp.passiveRate > 0) state.cash += lp.passiveRate * dt;
-  });
+  state.cash += economy.getPreviousPassiveRate(state)*dt;
 
   stationMgr.update(dt, state, autoBrew, (st, customerId) => {
     audio.playBell();
@@ -858,7 +867,7 @@ function loop(now) {
 
   if (!vipActive) {
     vipTimer -= dt;
-    if (vipTimer <= 0) {
+    if (vipTimer <= 0 && Date.now()>=(state.vipRewardAvailableAt||0)) {
       vipActive = true;
       sceneMgr.setVipVisible(true);
       showToast('💼 VIP Investor spotted! Tap them!');
@@ -875,16 +884,43 @@ function loop(now) {
   }
 }
 
+// ---------- Visual Empire District ----------
+function openEmpireDistrict(kind,builtId=null){
+  activeTab=null;lastSheetSignature=null;
+  document.getElementById('bottom-sheet').classList.add('hidden');
+  document.querySelectorAll('.nav-btn').forEach(b=>{b.classList.remove('active');b.setAttribute('aria-expanded','false');});
+  document.getElementById('modal-empire').classList.add('hidden');
+  document.getElementById('boost-popover').classList.add('hidden');
+  sceneMgr.enterDistrict(kind,state,builtId);
+  document.body.classList.add('district-view');
+  document.getElementById('district-name').textContent=kind==='factories'?'Production District':'Real Estate District';
+  document.getElementById('district-bar').classList.remove('hidden');
+}
+function returnToCafe(){
+  sceneMgr.exitDistrict();
+  document.body.classList.remove('district-view');
+  document.getElementById('district-bar').classList.add('hidden');
+  renderAll();
+}
+document.getElementById('btn-return-cafe').addEventListener('click',returnToCafe);
+
 // ---------- BrewRush V6: Empire View Controller ----------
 
 function renderEmpireView() {
   const wrap = document.getElementById('empire-content');
   if (!wrap) return;
   wrap.innerHTML = '';
+  if(activeEmpireTab==='properties'||activeEmpireTab==='factories'){
+    const kind=activeEmpireTab;
+    const toolbar=document.createElement('div');toolbar.className='district-open';
+    toolbar.innerHTML='<span>'+ (kind==='properties'?'See owned properties and future lots':'See your active production sites') +'</span><button class="btn btn-sage">View District</button>';
+    toolbar.querySelector('button').onclick=()=>openEmpireDistrict(kind);wrap.appendChild(toolbar);
+  }
 
   if (activeEmpireTab === 'properties') {
     PROPERTIES.forEach((p) => {
       const owned = empireMgr.ensure(state).ownedProperties.includes(p.id);
+      const requirement=empireMgr.propertyRequirement(state,p.id);
       const card = document.createElement('div');
       card.className = 'row-card';
       card.innerHTML = `
@@ -892,13 +928,13 @@ function renderEmpireView() {
           <div class="row-icon">${propertyIcon(p.id)}</div>
           <div class="row-info">
             <h4>${p.name} (${p.floorSpace})</h4>
-            <p>${p.type} · +$${formatMoney(p.passiveIncome)}/s passive · ${p.trafficBonus}× traffic</p>
+            <p>${p.type} · +$${formatMoney(p.passiveIncome)}/s passive · ${p.trafficBonus}× traffic${requirement?' · '+requirement:''}</p>
           </div>
         </div>
         ${
           owned
             ? '<span class="lvl-tag" style="background:#78a875">OWNED</span>'
-            : `<button class="btn btn-sage" ${state.cash >= p.purchasePrice ? '' : 'disabled'}>$${formatMoney(p.purchasePrice)}</button>`
+            : `<button class="btn btn-sage" ${!requirement && state.cash >= p.purchasePrice ? '' : 'disabled'}>${requirement?'Locked': '$'+formatMoney(p.purchasePrice)}</button>`
         }
       `;
       const btn = card.querySelector('button');
@@ -911,6 +947,7 @@ function renderEmpireView() {
             saveMgr.save(state);
             renderEmpireView();
             renderHud();
+            openEmpireDistrict('properties',p.id);
           }
         };
       }
@@ -929,6 +966,7 @@ function renderEmpireView() {
 
     AI_INVESTORS.forEach((inv) => {
       const sold = !!empireMgr.ensure(state).equitySold[inv.id];
+      const requirement=empireMgr.investorRequirement(state,inv.id);
       const buybackCost = Math.floor(inv.investment * inv.buybackMult);
       const card = document.createElement('div');
       card.className = 'row-card';
@@ -937,13 +975,13 @@ function renderEmpireView() {
           <div class="row-icon">${uiIcon('manager')}</div>
           <div class="row-info">
             <h4>${inv.name} (${inv.equityPct}% equity)</h4>
-            <p>${inv.desc} · $${formatMoney(inv.investment)} virtual capital</p>
+            <p>${inv.desc} · $${formatMoney(inv.investment)} virtual capital${requirement?' · '+requirement:''}</p>
           </div>
         </div>
         ${
           sold
             ? `<button class="btn btn-amber" ${state.cash >= buybackCost ? '' : 'disabled'}>Buyback $${formatMoney(buybackCost)}</button>`
-            : `<button class="btn btn-sage">Accept +$${formatMoney(inv.investment)}</button>`
+            : `<button class="btn btn-sage" ${requirement?'disabled':''}>${requirement?'Locked':'Accept +$'+formatMoney(inv.investment)}</button>`
         }
       `;
       const btn = card.querySelector('button');
@@ -974,6 +1012,7 @@ function renderEmpireView() {
     FACTORIES.forEach((f) => {
       const lvl = empireMgr.ensure(state).facilities[f.id] || 0;
       const cost = empireMgr.getFacilityCost(state, f);
+      const requirement=empireMgr.factoryRequirement(state,f.id);
       const net = Math.max(0, (f.outputPerSec - f.opCostPerSec) * Math.max(1, lvl));
       const card = document.createElement('div');
       card.className = 'row-card';
@@ -982,11 +1021,11 @@ function renderEmpireView() {
           <div class="row-icon">${uiIcon('factory')}</div>
           <div class="row-info">
             <h4>${f.name} ${lvl > 0 ? `Lv ${lvl}` : '(Locked)'}</h4>
-            <p>${f.desc} · Net +$${formatMoney(net)}/s</p>
+            <p>${f.desc} · Net +$${formatMoney(net)}/s${requirement?' · '+requirement:''}</p>
           </div>
         </div>
-        <button class="btn ${lvl > 0 ? 'btn-sage' : 'btn-amber'}" ${state.cash >= cost ? '' : 'disabled'}>
-          ${lvl > 0 ? `Upgrade $${formatMoney(cost)}` : `Build $${formatMoney(cost)}`}
+        <button class="btn ${lvl > 0 ? 'btn-sage' : 'btn-amber'}" ${!requirement && state.cash >= cost ? '' : 'disabled'}>
+          ${requirement?'Locked':lvl > 0 ? `Upgrade $${formatMoney(cost)}` : `Build $${formatMoney(cost)}`}
         </button>
       `;
       card.querySelector('button').onclick = () => {
@@ -997,6 +1036,7 @@ function renderEmpireView() {
           saveMgr.save(state);
           renderEmpireView();
           renderHud();
+          openEmpireDistrict('factories',f.id);
         }
       };
       wrap.appendChild(card);

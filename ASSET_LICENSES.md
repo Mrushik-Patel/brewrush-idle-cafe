@@ -21,3 +21,5 @@
 - [Aerial Beach 01](https://polyhaven.com/a/aerial_beach_01), Rob Tuytel, CC0; [Tree Small 02](https://polyhaven.com/a/tree_small_02), Rico Cilliers, CC0. Beach color/normal maps and a cropped opacity/color leaf card from the original tree atlas are bundled locally. Details in `assets/materials/manifest.json`.
 - `vendor/GLTFLoader.js`, `vendor/BufferGeometryUtils.js` from [Three.js r170](https://github.com/mrdoob/three.js/tree/r170/examples/jsm), MIT, local import-path adjustment only. License retained as `vendor/THREE-LICENSE.txt`.
 - Generated wave normals and surf curves, building/venue geometry, aircraft, foliage placement and character meshes are original programmatic assets.
+
+- `vendor/Reflector.js` — original Three.js r170 example object from https://github.com/mrdoob/three.js/blob/r170/examples/jsm/objects/Reflector.js; MIT, existing `vendor/THREE-LICENSE.txt`. BrewRush defines its own ripple/fade shader variant in `src/DetailedLocations.js`; no third-party paid shader or source assets.

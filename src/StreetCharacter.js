@@ -46,8 +46,9 @@ export function makeStreetCharacter({shirt=0x8d5b46,apron=null,hat=false,skin=0x
   for(const side of [-1,1]){
     const arm=new THREE.Group();arm.position.set(side*.194,1.26,0);arm.rotation.z=side*.11;g.add(arm);arms.push(arm);
     mesh(arm,new THREE.CapsuleGeometry(.056,.19,3,10),mats.shirt,0,-.13,0,.98,1,.98);
-    mesh(arm,new THREE.CapsuleGeometry(.044,.16,3,9),mats.skin,0,-.33,.025,.90,1,.95);
-    sphere(arm,.044,mats.skin,0,-.46,.035,.76,1,.90);
+    const elbow=new THREE.Group();elbow.position.set(0,-.25,0);arm.add(elbow);arm.userData.elbow=elbow;
+    mesh(elbow,new THREE.CapsuleGeometry(.044,.16,3,9),mats.skin,0,-.08,.025,.90,1,.95);
+    sphere(elbow,.044,mats.skin,0,-.21,.035,.76,1,.90);
   }
   const head=sphere(g,.123,mats.skin,0,1.49,0,.92,1.16,.95);
   sphere(g,.033,mats.skin,0,1.48,.116,.67,1.1,.91);
@@ -60,6 +61,6 @@ export function makeStreetCharacter({shirt=0x8d5b46,apron=null,hat=false,skin=0x
     sphere(g,.128,capMat,0,1.574,-.006,1.03,.53,1.04);
     mesh(g,new THREE.BoxGeometry(.21,.021,.12),capMat,0,1.55,.12);
   }
-  const cup=makeCup(0xfff3e0,0x946b50);cup.scale.setScalar(.83);cup.position.set(0,-.42,.105);cup.visible=false;arms[1].add(cup);
+  const cup=makeCup(0xfff3e0,0x946b50);cup.scale.setScalar(.83);cup.position.set(0,-.18,.095);cup.visible=false;arms[1].userData.elbow.add(cup);
   g.userData={cup,leftArm:arms[0],rightArm:arms[1],legs:legGroups,realistic:true};return g;
 }

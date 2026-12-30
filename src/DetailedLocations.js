@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { kit, board, building, windowFrame, tree, planter, bench, lamp, vehicle, patioSet, batchStreetScenery } from './StreetCartScene.js';
 import { streetMaterial } from './StreetMaterials.js';
 import { attachCafeModel } from './RealCafeModels.js';
+import { Reflector } from '../vendor/Reflector.js';
 
 // Distinct original cutaway worlds. Interactive stations intentionally retain
 // their common service spine until the customer navigation phase, but each
@@ -56,7 +57,7 @@ function coffeeCounter(k,root,profile,style){
 function pendant(k,root,x,y,z,metal=0xb09865){
   k.cyl(root,.018,.018,.43,x,y+.25,z,0x534a3a,8);
   k.cyl(root,.10,.22,.16,x,y,z,k.mat(metal,.37,.42),14);
-  k.sphere(root,.095,x,y-.12,z,0xffe3af);
+  const glow=k.sphere(root,.095,x,y-.12,z,0xffe3af);glow.material=new THREE.MeshStandardMaterial({color:0xffe6bb,emissive:0xffd291,emissiveIntensity:.65,roughness:.4});
 }
 function shelf(k,root,x,z,w=2.1){
   for(const y of [1.4,2.0]){
@@ -214,7 +215,16 @@ function beach(k,root,p){
   }
   const wave=new THREE.DataTexture(data,n,n);wave.wrapS=wave.wrapT=THREE.RepeatWrapping;wave.magFilter=THREE.LinearFilter;wave.minFilter=THREE.LinearMipmapLinearFilter;wave.generateMipmaps=true;wave.needsUpdate=true;
   const sea=new THREE.MeshStandardMaterial({color:0x417f8c,roughness:.19,metalness:.40,normalMap:wave,normalScale:new THREE.Vector2(1.2,1.2),envMapIntensity:1.1});sea.userData.worldMeters=5;
-  k.box(root,82,.13,35,0,-.17,-23.9,sea,false);
+  k.box(root,82,.13,35,0,-.135,-23.9,sea,false);
+  // High preset only: actual planar rendering with ripple-distorted UVs.
+  // The PBR water remains underneath and serves low/medium presets.
+  const shader={...Reflector.ReflectorShader,uniforms:{...Reflector.ReflectorShader.uniforms,uTime:{value:0}},
+    vertexShader:Reflector.ReflectorShader.vertexShader.replace('varying vec4 vUv;','varying vec4 vUv; varying vec2 vSurface;').replace('vUv = textureMatrix','vSurface = position.xy; vUv = textureMatrix'),
+    fragmentShader:Reflector.ReflectorShader.fragmentShader.replace('varying vec4 vUv;','varying vec4 vUv; varying vec2 vSurface; uniform float uTime;').replace('vec4 base = texture2DProj( tDiffuse, vUv );','vec4 uv = vUv; uv.xy += vec2(sin(vSurface.x*1.7+vSurface.y*.5+uTime),cos(vSurface.y*2.1-uTime*.7))*.0045*uv.w; vec2 proj=uv.xy/uv.w; float fade=smoothstep(0.0,0.18,min(proj.x,1.0-proj.x))*smoothstep(0.0,0.18,min(proj.y,1.0-proj.y)); vec4 base = texture2DProj(tDiffuse,uv);').replace('vec4( blendOverlay( base.rgb, color ), 1.0 )','vec4( blendOverlay( base.rgb, color ), 0.30*fade )')};
+  const reflection=new Reflector(new THREE.PlaneGeometry(82,35),{color:0x7ca9aa,textureWidth:512,textureHeight:288,clipBias:.003,multisample:0,shader});
+  reflection.rotation.x=-Math.PI/2;reflection.position.set(0,-.065,-23.9);
+  reflection.material.transparent=true;reflection.material.depthWrite=false;reflection.visible=false;
+  reflection.userData.planarWater=true;root.add(reflection);
   const shallows=sea.clone();shallows.color.setHex(0x6eb7b4);shallows.userData.worldMeters=4.3;k.box(root,82,.05,2.6,0,-.085,-7.8,shallows,false);
   // Curved, intermittent wave crests. Thin broken arcs replace rigid dashes.
   const foamMat=new THREE.MeshBasicMaterial({color:0xd8efe5,transparent:true,opacity:.56});
@@ -256,11 +266,26 @@ function upgrades(k,root,p,id){
     k.cyl(g,.17,.17,.07,0,.51,0,C.brass,12);const dial=k.cyl(g,.075,.075,.035,0,.36,.17,C.cream,12);dial.rotation.x=Math.PI/2;add('machines',level,g);
   }
   const kioskMilestones=[];
-  for(const threshold of [2,5,10,25]){
+  for(const threshold of [2,5,10,18,25,40,60,85]){
     const g=new THREE.Group();g.name='kiosk_expansion_'+threshold;g.userData.upgradeThreshold=threshold;g.visible=false;
     if(threshold===2){g.position.set(-4.74,.20,-2.48);k.box(g,.53,.68,.65,0,.34,0,p.trim);k.box(g,.60,.11,.74,0,.74,0,C.cream);k.cyl(g,.11,.095,.28,0,.93,0,C.metal,12);}
     if(threshold===5){g.position.set(4.78,.2,-2.48);k.box(g,.93,.70,1.08,0,.35,0,p.trim);k.box(g,1.01,.11,1.15,0,.76,0,C.cream);k.box(g,.72,.38,.53,0,1.0,-.15,k.mat(0x98aba6,.32,.42));}
     if(threshold===10){g.position.set(4.8,.20,-2.48);for(const z of [-.61,.61])k.box(g,.13,2.35,.13,.46,1.18,z,streetMaterial('wood'));k.box(g,1.32,.16,1.55,.1,2.42,0,p.accent);board(g,k,'TAKE AWAY','',1.05,.32,.1,2.22,.80,'#3c6757');}
+    if(threshold===18||threshold===40){
+      const side=threshold===18?-1:1;g.position.set(side*5.35,.20,-1.55);
+      k.box(g,1.55,.14,1.75,0,-.075,0,streetMaterial('wood',p.deck));
+      k.box(g,1.31,.71,.73,0,.36,-.45,p.trim);
+      k.box(g,1.40,.11,.82,0,.77,-.45,C.cream);
+      for(const z of [-.73,.73])k.box(g,.13,2.24,.13,side*.64,1.14,z,p.trim);
+      k.box(g,1.62,.15,1.91,0,2.35,0,p.accent);
+      board(g,k,threshold===18?'PREP':'EXPRESS','EXTENSION',1.3,.40,0,2.34,.99,'#425e53');
+    }
+    if(threshold===60||threshold===85){
+      g.position.set(threshold===60?-4.95:4.95,1.07,-4.28);
+      k.box(g,1.45,.12,.47,0,.55,0,streetMaterial('wood',p.deck));
+      k.box(g,1.45,.12,.47,0,1.12,0,streetMaterial('wood',p.deck));
+      for(let i=0;i<4;i++){k.cyl(g,.09,.08,.20,-.48+i*.32,.72,0,C.cream,10);k.box(g,.17,.28,.28,-.48+i*.32,1.32,0,0xb6a17c);}
+    }
     if(threshold===25){g.position.set(0,.2,-4.34);board(g,k,'SPECIALTY COFFEE','PREMIUM SERVICE',3.50,.52,0,3.84,.18,'#5b6353');}
     root.add(g);kioskMilestones.push(g);
   }

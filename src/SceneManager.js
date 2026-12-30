@@ -4,6 +4,7 @@ import { CameraController } from './CameraController.js';
 import { buildLocationEnvironment, buildDetailedStationVisual } from './LocationBuilders.js';
 import { buildStreetCartScene, buildStreetStation, finishDetailedStation } from './StreetCartScene.js';
 import { buildDetailedLocation } from './DetailedLocations.js';
+import { buildEmpireDistrict } from './EmpireDistrict.js';
 import { makeOutdoorReflection, loadPhotographicSky } from './StreetMaterials.js';
 import { makeStreetCharacter } from './StreetCharacter.js';
 
@@ -239,7 +240,26 @@ export function animateCharacter(mesh,phase,walking) {
   legs[0].rotation.x = swing; legs[1].rotation.x = -swing;
   if(legs[0].userData.knee){legs[0].userData.knee.rotation.x=walking?Math.max(0,-swing)*.70:0;legs[1].userData.knee.rotation.x=walking?Math.max(0,swing)*.70:0;}
   leftArm.rotation.x = -swing; rightArm.rotation.x = swing;
+  if(leftArm.userData.elbow)leftArm.userData.elbow.rotation.x=0;
+  if(rightArm.userData.elbow){rightArm.userData.elbow.rotation.x=0;mesh.userData.cup.rotation.x=-swing;}
 }
+export function poseSeatedCharacter(mesh,amount=1,sip=0){
+  const {legs,leftArm,rightArm,cup}=mesh.userData;
+  if(!legs?.[0]?.userData.knee)return;
+  const t=Math.max(0,Math.min(1,amount));
+  for(const leg of legs){
+    leg.rotation.x=-Math.PI/2*t;
+    leg.userData.knee.rotation.x=Math.PI/2*t;
+  }
+  leftArm.rotation.x=-.27*t;
+  rightArm.rotation.x=(-.32-.28*sip)*t;
+  if(leftArm.userData.elbow)leftArm.userData.elbow.rotation.x=-.62*t;
+  if(rightArm.userData.elbow){
+    rightArm.userData.elbow.rotation.x=(-.95-.65*sip)*t;
+    if(cup)cup.rotation.x=-(rightArm.rotation.x+rightArm.userData.elbow.rotation.x)+sip*.22;
+  }
+}
+
 
 export class SceneManager {
   constructor(container, onInteract) {
@@ -273,7 +293,7 @@ export class SceneManager {
     this.streetSky=loadPhotographicSky((probe,sky)=>{
       if(this.streetReflection)this.streetReflection.dispose();
       this.streetReflection=probe;this.streetSky=sky;
-      if(this.usesDetailedWorld){this.scene.environment=probe;this.scene.background=sky;}
+      if(this.usesDetailedWorld){this.scene.environment=probe;this.scene.background=sky;if(this.districtScene){this.districtScene.environment=probe;this.districtScene.background=sky;}}
     });
     // Only the current detailed world is allocated. The old legacy builders
     // remain in source for reference but are no longer instantiated.
@@ -313,9 +333,19 @@ export class SceneManager {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.dpr, mobile && this.quality==="medium" ? 1.25 : preset.dpr));
     this.renderer.shadowMap.enabled = preset.shadows;
     this.sunLight.castShadow = preset.shadows;
+    if(this.districtSun)this.districtSun.castShadow=preset.shadows;
     const mapSize=this.quality==='high'?2048:1024;
     if(this.sunLight.shadow.mapSize.x!==mapSize){if(this.sunLight.shadow.map)this.sunLight.shadow.map.dispose();this.sunLight.shadow.map=null;this.sunLight.shadow.mapSize.set(mapSize,mapSize);}
     this.maxParticles = preset.maxParticles;
+    this.syncWorldGraphics();
+  }
+
+  syncWorldGraphics(){
+    if(!this.locationGroup)return;
+    const high=this.quality==='high';
+    this.locationGroup.traverse(o=>{if(o.userData.planarWater)o.visible=high;});
+    const color=this.scene.fog?.color?.clone()||new THREE.Color(0xa7bcc8);
+    this.scene.fog=high?new THREE.FogExp2(color,.013):new THREE.Fog(color,35,82);
   }
 
   resize() {
@@ -848,7 +878,46 @@ export class SceneManager {
     this.vipGroup.visible = active;
   }
 
+  disposeWorld(root){
+    if(!root)return;
+    const geometries=new Set(),materials=new Set(),textures=new Set();
+    root.traverse(o=>{
+      o.userData.modelDisposed=true;
+      if(o.isReflector)o.dispose();
+      if(o.geometry&&!o.geometry.userData.sharedModel)geometries.add(o.geometry);
+      for(const m of Array.isArray(o.material)?o.material:[o.material]){
+        if(!m||m.userData.sharedStreetAsset)continue;
+        materials.add(m);
+        for(const name of ['map','normalMap','roughnessMap','alphaMap','metalnessMap'])if(m[name])textures.add(m[name]);
+      }
+    });
+    geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());
+  }
+
+  enterDistrict(kind,state,builtId=null){
+    this.exitDistrict(false);
+    const district=new THREE.Scene();district.background=this.streetSky||new THREE.Color(0xa7bcc8);
+    district.environment=this.streetReflection;district.environmentIntensity=.48;
+    district.fog=new THREE.Fog(0xa7bcc8,50,95);
+    const hemi=new THREE.HemisphereLight(0xc4def1,0x8d8174,.38);district.add(hemi);
+    const sun=new THREE.DirectionalLight(0xffdfb7,2.25);sun.position.set(-15,25,16);
+    sun.castShadow=this.quality!=='low';sun.shadow.mapSize.set(1024,1024);
+    const d=23;sun.shadow.camera.left=-d;sun.shadow.camera.right=d;sun.shadow.camera.top=d;sun.shadow.camera.bottom=-d;sun.shadow.normalBias=.025;
+    district.add(sun);
+    this.districtRoot=buildEmpireDistrict(kind,state);district.add(this.districtRoot);
+    this.districtScene=district;this.districtSun=sun;this.districtKind=kind;this.cameraCtrl.setDistrictLayout();
+    const built=builtId&&this.districtRoot.getObjectByName(builtId);if(built){const base=built.scale.clone();built.scale.setScalar(.10);this.districtBuild={group:built,base,elapsed:0};}
+  }
+  exitDistrict(resetCamera=true){
+    if(!this.districtScene)return;
+    this.disposeWorld(this.districtRoot);
+    if(this.districtSun?.shadow.map)this.districtSun.shadow.map.dispose();
+    this.districtScene=null;this.districtRoot=null;this.districtSun=null;this.districtKind=null;this.districtBuild=null;
+    if(resetCamera)this.cameraCtrl.setStreetLayout(true);
+  }
+
   applyLocation(loc) {
+    this.exitDistrict(false);
     const street=loc.id==='street_cart';
     this.isStreet=street;
     this.usesDetailedWorld=true;
@@ -864,17 +933,7 @@ export class SceneManager {
       this.particles.length=0;
       if(this.locationGroup){
         this.scene.remove(this.locationGroup);
-        const geometries=new Set(),materials=new Set(),textures=new Set();
-        this.locationGroup.traverse(o=>{
-          o.userData.modelDisposed=true;
-          if(o.geometry&&!o.geometry.userData.sharedModel)geometries.add(o.geometry);
-          for(const m of Array.isArray(o.material)?o.material:[o.material]){
-            if(!m||m.userData.sharedStreetAsset)continue;
-            materials.add(m);
-            for(const name of ['map','normalMap','roughnessMap','alphaMap','metalnessMap'])if(m[name])textures.add(m[name]);
-          }
-        });
-        geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());
+        this.disposeWorld(this.locationGroup);
       }
       const next=street?buildStreetCartScene():buildDetailedLocation(loc.id);
       this.locationGroup=next.root;
@@ -888,8 +947,8 @@ export class SceneManager {
     this.scene.environment=this.streetReflection;
     this.scene.environmentIntensity=loc.id==='airport_lounge'?.64:.49;
     this.scene.backgroundIntensity=1;
-    this.scene.fog.color.setHex(loc.id==='rooftop_cafe'?0xb9b5ad:0xa7bcc8);
-    this.scene.fog.near=35;this.scene.fog.far=82;
+    this.scene.fog=new THREE.Fog(loc.id==='rooftop_cafe'?0xb9b5ad:0xa7bcc8,35,82);
+    this.syncWorldGraphics();
     this.hemi.color.setHex(0xc4def1);this.hemi.groundColor.setHex(0x8d8174);this.hemi.intensity=loc.id==='airport_lounge'?.55:.32;
     this.sunLight.color.setHex(loc.id==='rooftop_cafe'?0xffc794:0xffdfb7);
     this.sunLight.intensity=loc.id==='airport_lounge'?1.74:2.25;
@@ -904,6 +963,27 @@ export class SceneManager {
     for(const walker of this.ambientPedestrians)walker.mesh.visible=true;
   }
 
+
+  getDiningOptions(){
+    const seats=[],obstacles=[{minX:-5.12,maxX:5.12,minZ:-4.8,maxZ:1.27}];
+    if(!this.locationGroup)return {seats,obstacles};
+    this.locationGroup.updateMatrixWorld(true);
+    this.locationGroup.traverseVisible(g=>{
+      if(!g.userData.seatingReady||!g.userData.seatAnchors||this.constructionAnimations.has(g))return;
+      const bounds=g.userData.seatBounds;const center=g.getWorldPosition(new THREE.Vector3());
+      if(bounds)obstacles.push({group:g.uuid,minX:center.x+bounds.minX-.15,maxX:center.x+bounds.maxX+.15,minZ:center.z+bounds.minZ-.15,maxZ:center.z+bounds.maxZ+.15});
+      for(const [i,anchor] of g.userData.seatAnchors.entries()){
+        const pos=g.localToWorld(new THREE.Vector3(anchor.x,anchor.y,anchor.z));
+        const h=anchor.heading,fx=Math.sin(h),fz=Math.cos(h);
+        const sideA={x:pos.x+fz*.78-fx*.15,z:pos.z-fx*.78-fz*.15};
+        const sideB={x:pos.x-fz*.78-fx*.15,z:pos.z+fx*.78-fz*.15};
+        const approaches=[sideA,sideB].sort((a,b)=>b.z-a.z);
+        seats.push({id:g.uuid+':'+i,group:g.uuid,x:pos.x,y:pos.y,z:pos.z,heading:h,approaches});
+      }
+    });
+    return {seats,obstacles};
+  }
+
   syncStations(stationLevels, readyMap = {}) {
     const espressoLevel=stationLevels.espresso||0;
     if(this.kioskMilestones)for(const group of this.kioskMilestones)group.visible=espressoLevel>=group.userData.upgradeThreshold;
@@ -912,8 +992,10 @@ export class SceneManager {
       const g = this.stationMeshes.get(st.id);
       if (!g) return;
       const unlocked = lvl > 0;
-      g.userData.base.visible = unlocked || !!g.userData.street;
-      g.userData.top.visible = unlocked || !!g.userData.street;
+      g.userData.base.visible = unlocked;
+      g.userData.top.visible = unlocked;
+      if(g.userData.drawer)g.userData.drawer.visible=unlocked;
+      if(g.userData.handle)g.userData.handle.visible=unlocked;
       if (g.userData.details) g.userData.details.forEach(detail => detail.visible = unlocked);
       if (g.userData.tier2) g.userData.tier2.visible = unlocked && lvl >= 10;
       g.userData.machine.visible = unlocked;
@@ -948,7 +1030,7 @@ export class SceneManager {
     }
     const g=this.stationMeshes.get(stationId);
     if(!g)return;
-    const target=g.userData.machine;
+    const target=unlocked?g:g.userData.machine;
     this.animateConstruction(target,g.position.clone().add(new THREE.Vector3(0,1.1,0)),unlocked);
   }
 
@@ -1048,7 +1130,7 @@ export class SceneManager {
     window.addEventListener('resize', () => this.resize());
     document.addEventListener('fullscreenchange', () => this.resize());
     this.renderer.domElement.addEventListener('pointerup', (e) => {
-      if (this.cameraCtrl.dragMoved) return;
+      if (this.cameraCtrl.dragMoved || this.districtScene) return;
       const rect = this.renderer.domElement.getBoundingClientRect();
       this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -1077,6 +1159,21 @@ export class SceneManager {
   update(dt) {
     this.clock += dt;
     this.cameraCtrl.update(dt);
+    if(this.quality!=='low' && this.locationGroup && this.clock-(this.lastClothTick||0)>.10){
+      this.lastClothTick=this.clock;
+      this.locationGroup.traverseVisible(o=>{
+        if(o.userData.planarWater)o.material.uniforms.uTime.value=this.clock;
+        const base=o.userData.windCloth;if(!base)return;
+        const attr=o.geometry.attributes.position;
+        // Small constrained fabric flutter, not an expensive cloth solver.
+        for(let i=0;i<attr.count;i++){
+          const x=base[i*3],y=base[i*3+1],z=base[i*3+2];
+          const radial=Math.min(1,Math.hypot(x,z)/.9);
+          attr.setXYZ(i,x,y+Math.sin(this.clock*2.1+x*4+z*3)*.035*radial,z);
+        }
+        attr.needsUpdate=true;o.geometry.computeVertexNormals();
+      });
+    }
 
     // Station bounce animation
     this.stationMeshes.forEach((g) => {
@@ -1147,6 +1244,8 @@ export class SceneManager {
       p.mesh.material.opacity = 1 - p.life / p.maxLife;
     }
 
-    this.renderer.render(this.scene, this.cameraCtrl.camera);
+    if(this.districtBuild){const a=this.districtBuild;a.elapsed+=dt;const t=Math.min(1,a.elapsed/.8);a.group.scale.copy(a.base).multiplyScalar(.10+.90*(1-Math.pow(1-t,3)));if(t>=1)this.districtBuild=null;}
+    if(this.districtScene)this.renderer.render(this.districtScene,this.cameraCtrl.camera);
+    else this.renderer.render(this.scene, this.cameraCtrl.camera);
   }
 }

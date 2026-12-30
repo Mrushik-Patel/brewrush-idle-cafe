@@ -47,6 +47,8 @@ export class StationManager {
     this.sceneMgr.syncStations(gameState.stations, readyMap);
   }
 
+  canAutoStart(state){return [...this.runtime.values()].filter(r=>r.state==='preparing').length < Math.min(10,state.staff.barista||0);}
+
   startOrder(stationId, customerId, gameState) {
     const st = STATIONS.find((s) => s.id === stationId);
     const r = this.runtime.get(stationId);
@@ -80,7 +82,7 @@ export class StationManager {
   }
 
   update(dt, gameState, autoBrewActive, onOrderReady) {
-    const speedMult = autoBrewActive ? 1 + (gameState.staff.barista || 0) * 0.12 : 0;
+    const speedMult = autoBrewActive ? 1 + Math.min(10,gameState.staff.barista || 0) * .035 : 0;
 
     STATIONS.forEach((st) => {
       const r = this.runtime.get(st.id);

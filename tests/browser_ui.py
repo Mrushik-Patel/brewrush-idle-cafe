@@ -21,7 +21,7 @@ def fits(page, selector):
 def throttle_render(route):
     response=route.fetch()
     body=response.text()
-    old='this.renderer.render(this.scene, this.cameraCtrl.camera);'
+    old='if(this.districtScene)this.renderer.render(this.districtScene,this.cameraCtrl.camera);\n    else this.renderer.render(this.scene, this.cameraCtrl.camera);'
     assert old in body
     # All game logic and transforms remain unchanged; render a fresh frame
     # on demand so software WebGL does not delay pointer interaction testing.
@@ -41,7 +41,7 @@ with sync_playwright() as pw:
     page=ctx.new_page()
     errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
-    seed={'version':2,'cash':5000,'gems':43,'stations':{'espresso':4},'staff':{'barista':0},'upgrades':{'beans':1,'machines':1,'seating':2,'decor':1},'tutorialDone':True,'settings':{'graphics':'medium','music':False,'sfx':False},'lastSaveTs':int(time.time()*1000)}
+    seed={'version':2,'totalServed':100,'cash':5000,'gems':43,'stations':{'espresso':4},'staff':{'barista':0},'upgrades':{'beans':1,'machines':1,'seating':2,'decor':1},'tutorialDone':True,'settings':{'graphics':'medium','music':False,'sfx':False},'lastSaveTs':int(time.time()*1000)}
     page.add_init_script("if(!localStorage.getItem("+json.dumps(key)+"))localStorage.setItem("+json.dumps(key)+","+json.dumps(json.dumps(seed))+")")
     page.goto(origin,wait_until='domcontentloaded',timeout=90000)
     page.wait_for_selector('#canvas-wrap canvas',timeout=60000)

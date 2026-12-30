@@ -23,7 +23,8 @@ function load(name){
 export function attachCafeModel(parent,name,width,fallback=null,rotation=0){
   parent.userData.modelMount=true;
   load(name).then(source=>{
-    if(!source||parent.userData.modelDisposed)return;
+    if(parent.userData.modelDisposed)return;
+    if(!source){if(parent.userData.seatAnchors)parent.userData.seatingReady=true;return;}
     const model=source.clone(true);
     model.rotation.y=rotation;
     model.updateMatrixWorld(true);
@@ -35,6 +36,34 @@ export function attachCafeModel(parent,name,width,fallback=null,rotation=0){
     parent.add(model);
     if(fallback)fallback.visible=false;
     parent.userData.modelReady=true;
+    if(name==='bistro'){
+      // The actual CC0 chair slats sit at local y .35–.40 m. Derive
+      // the seat centre from those vertices, after model rotation/scale.
+      parent.updateWorldMatrix(true,true);
+      const table=model.getObjectByName('outdoor_table_chair_set_01_table');
+      const tableCenter=table?parent.worldToLocal(new THREE.Box3().setFromObject(table).getCenter(new THREE.Vector3())):new THREE.Vector3();
+      const seats=[];
+      for(const name of ['outdoor_table_chair_set_01_chair_01','outdoor_table_chair_set_01_chair_02']){
+        const chair=model.getObjectByName(name);if(!chair)continue;
+        const box=new THREE.Box3();
+        chair.traverse(o=>{
+          const attr=o.geometry?.attributes.position;if(!attr)return;
+          for(let i=0;i<attr.count;i++){
+            const y=attr.getY(i);if(y<.35||y>.40)continue;
+            const v=new THREE.Vector3(attr.getX(i),y,attr.getZ(i));
+            parent.worldToLocal(o.localToWorld(v));box.expandByPoint(v);
+          }
+        });
+        if(box.isEmpty())continue;
+        const center=box.getCenter(new THREE.Vector3());center.y=box.max.y;
+        const heading=Math.atan2(tableCenter.x-center.x,tableCenter.z-center.z);
+        seats.push({x:center.x,y:center.y,z:center.z,heading});
+      }
+      if(seats.length===2)parent.userData.seatAnchors=seats;
+      const b2=new THREE.Box3().setFromObject(model);const a=parent.worldToLocal(b2.min.clone()),c=parent.worldToLocal(b2.max.clone());
+      parent.userData.seatBounds={minX:Math.min(a.x,c.x),maxX:Math.max(a.x,c.x),minZ:Math.min(a.z,c.z),maxZ:Math.max(a.z,c.z)};
+      parent.userData.seatingReady=true;
+    }
   });
 }
 

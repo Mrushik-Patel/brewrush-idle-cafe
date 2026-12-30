@@ -220,3 +220,9 @@ button:focus-visible {outline:2px solid #d4b877;outline-offset:2px;}
   .order-bubble{min-width:32px;min-height:30px;padding:2px 3px;}.order-bubble .ui-icon{width:26px;height:26px;}
   #bottom-sheet{bottom:max(54px,calc(env(safe-area-inset-bottom) + 49px));max-height:calc(100dvh - 105px);}
 }
+
+.district-bar{position:fixed;z-index:24;top:max(68px,calc(env(safe-area-inset-top) + 60px));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:#304b3ef5;border:1px solid #b1ae8c;border-radius:8px;box-shadow:0 3px 9px #172b2466;color:#fcfff4;padding:7px 10px;font-weight:800;font-size:.82rem;white-space:nowrap}
+.district-bar .btn{min-height:34px;}
+.district-view #bottom-nav,.district-view #boost-fab-wrap,.district-view #overlay-layer,.district-view #fx-layer,.district-view #objective-banner{display:none!important;}
+.district-open{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border:1px solid #becdbd;border-radius:7px;background:#dce9da;color:#314b3e;font-size:.74rem;font-weight:700;}
+@media (max-height:430px){.district-bar{top:51px;padding:4px 7px;gap:7px;font-size:.72rem;}.district-bar .btn{min-height:30px;padding:4px 9px;}}

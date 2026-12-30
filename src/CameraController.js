@@ -10,6 +10,7 @@ export class CameraController {
     this.baseFrustum = this.aspect < 0.8 ? 16.5 : 12.0;
     this.zoom = 1.0;
     this.streetLayout = false;
+    this.districtLayout=false;
     this.panelOpen = false;
     this.minZoom = 0.72;
     this.maxZoom = 1.65;
@@ -76,18 +77,28 @@ export class CameraController {
     // Short landscape browser viewports (e.g. 2.8:1 with URL bar)
     // need a closer, café-centric frustum instead of displaying an empty block.
     const wide = this.aspect>2.30 ? Math.max(10.0,11.8-(this.aspect-2.30)*2.55) : 11.8;
-    this.baseFrustum = this.streetLayout ? Math.max(wide, 22.0 / this.aspect) : (this.aspect < 0.8 ? 13.6 : 9.4);
+    this.baseFrustum = this.districtLayout?Math.max(23,45/this.aspect):this.streetLayout ? Math.max(wide, 22.0 / this.aspect) : (this.aspect < 0.8 ? 13.6 : 9.4);
     this._applyFrustum();
   }
 
   setStreetLayout(active) {
     this.streetLayout = active;
+    this.districtLayout=false;
+    this.bounds={minX:-4.2,maxX:4.2,minZ:-3.2,maxZ:3.4};
     this.camera=active?this.perspectiveCamera:this.orthographicCamera;
     if(active)this.offset.set(15.6,15.4,18.2);else this.offset.set(11.5,13,12.5);
     this.resize(this.domElement.clientWidth, this.domElement.clientHeight);
     this.reset();
     this.target.copy(this.desiredTarget);
     this._updateCameraPos();
+  }
+
+  setDistrictLayout(){
+    this.districtLayout=true;this.streetLayout=true;this.panelOpen=false;
+    this.camera=this.perspectiveCamera;this.offset.set(18,23,22);
+    this.bounds={minX:-12,maxX:12,minZ:-8,maxZ:8};
+    this.resize(this.domElement.clientWidth,this.domElement.clientHeight);
+    this.reset();this.target.copy(this.desiredTarget);this._updateCameraPos();
   }
 
   setPanelOpen(open) {
@@ -104,7 +115,7 @@ export class CameraController {
   }
 
   reset() {
-    this.desiredTarget.set(0, this.streetLayout ? 1.1 : 0.5, this.streetLayout ? -.18 : .2);
+    this.desiredTarget.set(0, this.districtLayout?1.9:this.streetLayout ? 1.1 : 0.5, this.districtLayout?0:this.streetLayout ? -.18 : .2);
     this.zoom = 1.0;
     this._applyFrustum();
   }

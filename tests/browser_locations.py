@@ -8,7 +8,7 @@ throttle=os.environ.get('BREWRUSH_QA_THROTTLE_RENDER')=='1'
 key='brewrush_idle_cafe_save'
 def state(p):return p.evaluate('JSON.parse(localStorage.getItem("'+key+'"))')
 def throttle_render(route):
-    response=route.fetch();body=response.text();old='this.renderer.render(this.scene, this.cameraCtrl.camera);'
+    response=route.fetch();body=response.text();old='if(this.districtScene)this.renderer.render(this.districtScene,this.cameraCtrl.camera);\n    else this.renderer.render(this.scene, this.cameraCtrl.camera);'
     assert old in body
     replacement='this.scene.updateMatrixWorld(true); this.cameraCtrl.camera.updateMatrixWorld(true); if (!this.__qaRendered || window.__qaDrawFrame) { this.__qaRendered=true; window.__qaDrawFrame=false; this.renderer.render(this.scene,this.cameraCtrl.camera); window.__qaFrameCount=(window.__qaFrameCount||0)+1; }'
     route.fulfill(response=response,body=body.replace(old,replacement))
@@ -35,7 +35,7 @@ def next_location(p,name,index):
 def seed_cash_and_reload(p,amount):
     # Only disposable test state, no real save. Preserve all other fields.
     p.evaluate('(amount)=>sessionStorage.setItem("brewrushQA-nextCash",String(amount))',amount)
-    p.add_init_script('''(()=>{const n=sessionStorage.getItem("brewrushQA-nextCash");if(n!==null){sessionStorage.removeItem("brewrushQA-nextCash");const k="brewrush_idle_cafe_save",s=JSON.parse(localStorage.getItem(k));s.cash=Number(n);s.lastSaveTs=Date.now();localStorage.setItem(k,JSON.stringify(s));}})()''')
+    p.add_init_script('''(()=>{const n=sessionStorage.getItem("brewrushQA-nextCash");if(n!==null){sessionStorage.removeItem("brewrushQA-nextCash");const k="brewrush_idle_cafe_save",s=JSON.parse(localStorage.getItem(k));s.cash=Number(n);s.stations.espresso=Math.max(25,s.stations.espresso||1);s.lastSaveTs=Date.now();localStorage.setItem(k,JSON.stringify(s));}})()''')
     p.reload(wait_until='domcontentloaded',timeout=90000)
     p.wait_for_selector('#canvas-wrap canvas',timeout=60000)
     assert state(p)['cash']>=amount
@@ -44,7 +44,7 @@ with sync_playwright() as pw:
     ctx=b.new_context(viewport={'width':844,'height':288},device_scale_factor=1,has_touch=True,is_mobile=True)
     if throttle:ctx.route('**/src/SceneManager.js',throttle_render)
     p=ctx.new_page();errors=[];p.on('pageerror',lambda e:(errors.append(str(e)),print('JS ERROR',e,flush=True)))
-    seed={'version':2,'cash':51000,'gems':70,'locationIndex':0,'level':4,'stations':{'espresso':6},'staff':{'barista':0},'upgrades':{'seating':2,'decor':1,'beans':1,'machines':1},'tutorialDone':True,'settings':{'graphics':'medium','music':False,'sfx':False},'lastSaveTs':int(time.time()*1000)}
+    seed={'version':2,'cash':51000,'gems':70,'locationIndex':0,'level':20,'totalServed':18000,'stations':{'espresso':15},'staff':{'barista':0},'upgrades':{'seating':2,'decor':1,'beans':1,'machines':1},'tutorialDone':True,'settings':{'graphics':'medium','music':False,'sfx':False},'lastSaveTs':int(time.time()*1000)}
     p.add_init_script("if(!localStorage.getItem("+json.dumps(key)+"))localStorage.setItem("+json.dumps(key)+","+json.dumps(json.dumps(seed))+")")
     p.goto(origin,wait_until='domcontentloaded',timeout=90000);p.wait_for_selector('#canvas-wrap canvas',timeout=60000)
     p.wait_for_timeout(2000);capture(p,'01-street-phone')
@@ -55,13 +55,13 @@ with sync_playwright() as pw:
     # One marker per same recipe; order remains clickable and pays once.
     p.wait_for_selector('.order-bubble',timeout=120000)
     assert p.locator('.order-bubble').count()==1
-    p.locator('.order-bubble').first.click(force=True)
+    served_before=state(p)['totalServed'];p.locator('.order-bubble').first.click(force=True)
     p.wait_for_selector('.station-bar',timeout=30000)
     for _ in range(5):
         n=p.locator('.station-bar:not(.ready)').count()
         if n:p.locator('.station-bar:not(.ready)').first.click(timeout=10000)
     p.locator('.station-bar.ready').first.click(timeout=30000)
-    p.wait_for_function("Number(document.querySelector('#hud-cash').textContent)>50",timeout=30000)
+    p.wait_for_function('n=>JSON.parse(localStorage.getItem("brewrush_idle_cafe_save")).totalServed===n+1',arg=served_before,timeout=30000)
     print('PASS Cozy manual order payout',p.locator('#hud-cash').inner_text(),flush=True)
     p.set_viewport_size({'width':1280,'height':720});p.wait_for_timeout(500);capture(p,'03-cozy-wide')
     # Verify physical level-up menu and last location survives reload.

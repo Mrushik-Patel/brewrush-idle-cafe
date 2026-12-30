@@ -6,7 +6,9 @@ import { attachCafeModel, attachFacadePart } from './RealCafeModels.js';
 // are original procedural geometry with licensed offline photographic surface maps.
 // The simulation still owns station levels, orders and payouts.
 const PALETTE = { cream:0xf5e8d4, wood:0x9a663e, dark:0x503629, teal:0x437b75, green:0x6c9264, brick:0xba6850, brass:0xc89a53, pavement:0xd7c8b2, road:0x52595b };
-const material = (color, roughness=.8, metalness=0) => new THREE.MeshStandardMaterial({color,roughness,metalness});
+const material = (color, roughness=.8, metalness=0) => roughness<.42 && metalness>=.25
+  ? new THREE.MeshPhysicalMaterial({color,roughness,metalness,clearcoat:.42,clearcoatRoughness:.23})
+  : new THREE.MeshStandardMaterial({color,roughness,metalness});
 export function kit() {
   const mats = new Map();
   const mat=(c,r=.8,m=0)=>{const key=[c,r,m].join(':'); if(!mats.has(key))mats.set(key,material(c,r,m));return mats.get(key);};
@@ -54,7 +56,7 @@ function signTexture(title,sub,bg='#355b55',fg='#fff1d5'){
   ctx.fillStyle=fg;ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.font='bold 58px Georgia, serif';ctx.fillText(title,384,sub?76:96,708);
   if(sub){ctx.font='bold 24px sans-serif';ctx.fillText(sub,384,135,700);}
-  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;return new THREE.MeshStandardMaterial({map:tex,roughness:.8});
+  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;return new THREE.MeshStandardMaterial({map:tex,roughness:.8,emissive:0xffffff,emissiveMap:tex,emissiveIntensity:.075});
 }
 export function board(p,k,title,sub,w,h,x,y,z,bg,fg){
   k.box(p,w+.12,h+.12,.13,x,y,z-.05,PALETTE.dark);
@@ -186,7 +188,7 @@ export function patioSet(k,x,z,index){
   k.cyl(fallback,.12,.09,.13,-.12,.67,.04,PALETTE.cream,10);
   k.cyl(fallback,.10,.1,.025,-.12,.605,.04,0xf3e4ca,12);
   for(const side of [-1,1]){
-    const chair=new THREE.Group();chair.position.x=side*.78;chair.rotation.y=side*Math.PI/2;
+    const chair=new THREE.Group();chair.position.x=side*.78;chair.rotation.y=-side*Math.PI/2;
     for(const xx of [-.18,.18])for(const zz of [-.18,.18])k.box(chair,.068,.32,.068,xx,.16,zz,PALETTE.dark);
     k.box(chair,.42,.075,.43,0,.35,0,tone);
     k.box(chair,.42,.08,.09,0,.61,-.20,PALETTE.wood);
@@ -195,9 +197,12 @@ export function patioSet(k,x,z,index){
   }
   if(index===2||index===5){
     k.cyl(g,.027,.04,1.68,0,.84,0,PALETTE.wood,8);
-    const umbrella=new THREE.Mesh(new THREE.ConeGeometry(.90,.30,10),k.mat(tone));umbrella.position.y=1.76;umbrella.castShadow=true;g.add(umbrella);
+    const umbrella=new THREE.Mesh(new THREE.ConeGeometry(.90,.30,10),k.mat(tone));umbrella.position.y=1.76;umbrella.castShadow=true;umbrella.userData.windCloth=Array.from(umbrella.geometry.attributes.position.array);g.add(umbrella);
     k.cyl(g,.035,.035,.085,0,1.955,0,PALETTE.brass,8);
   }
+  g.userData.seatAnchors=[{x:-.78,y:.39,z:0,heading:Math.PI/2},{x:.78,y:.39,z:0,heading:-Math.PI/2}];
+  g.userData.seatBounds={minX:-1.0,maxX:1.0,minZ:-.55,maxZ:.55};
+  g.userData.seatingReady=false;
   attachCafeModel(g,'bistro',1.85,fallback,index%2?Math.PI/2:0);
   return g;
 }
@@ -232,6 +237,7 @@ function upgradeProps(root,k){
 // cars and character meshes remain individual interactive scene objects.
 export function batchStreetScenery(root, excluded){
   root.updateMatrixWorld(true);
+  const rootInverse=new THREE.Matrix4().copy(root.matrixWorld).invert();
   const batches=new Map();
   function visit(o){
     if(excluded.has(o)||o.userData.modelMount)return;
@@ -247,7 +253,7 @@ export function batchStreetScenery(root, excluded){
     if(meshes.length<2)continue;
     const parts=meshes.map(m=>{
       const geo=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone();
-      geo.applyMatrix4(m.matrixWorld);return geo;
+      geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(rootInverse,m.matrixWorld));return geo;
     });
     if(parts.some(g=>!g.attributes.normal||!g.attributes.uv)){parts.forEach(g=>g.dispose());continue;}
     let count=0;for(const g of parts)count+=g.attributes.position.count;
@@ -358,12 +364,36 @@ export function buildStreetCartScene(){
   const trolley=new THREE.Group();trolley.position.set(5.35,.04,-3.50);root.add(trolley);attachCafeModel(trolley,'trolley',1.40,null,Math.PI/2);
   const upgradeGroups=upgradeProps(root,k);
   const kioskMilestones=[];
-  for(const level of [2,5,10,25]){
+  for(const level of [2,5,10,18,25,40,60,85]){
     const g=new THREE.Group();g.name='kiosk_expansion_'+level;g.visible=false;g.userData.upgradeThreshold=level;
     if(level===2){g.position.set(-4.40,.21,-2.55);k.box(g,.46,.68,.55,0,.34,0,PALETTE.wood);k.box(g,.52,.09,.62,0,.72,0,PALETTE.cream);k.cyl(g,.10,.07,.25,0,.90,0,0xb7c2b8);}
     if(level===5){g.position.set(4.58,.20,-2.55);k.box(g,1.12,.16,1.30,0,-.10,0,PALETTE.wood);k.box(g,1.15,.045,1.34,0,-.005,0,0xd3a774);k.box(g,.72,.65,1.08,0,.32,0,PALETTE.teal);k.box(g,.80,.12,1.18,0,.71,0,PALETTE.cream);k.box(g,.65,.28,.40,0,.93,-.25,0x738b81);}
     if(level===10){g.position.set(4.58,.20,-2.63);for(const z of [-.63,.63])k.box(g,.11,2.38,.11,.43,1.19,z,PALETTE.dark);const aw=k.box(g,1.26,.12,1.57,.1,2.39,0,surfaceMaterial(PALETTE.brick,'roof'));aw.rotation.z=-.10;board(g,k,'TAKEAWAY','',1.16,.38,.08,2.21,.77,'#3b695e');}
-    if(level===25){g.position.set(-.22,.20,-4.23);for(const x of [-3.9,3.9])k.box(g,.17,.81,.19,x,3.08,0,PALETTE.wood);k.box(g,8.24,.15,.32,0,3.53,0,PALETTE.brass);board(g,k,'SPECIALTY COFFEE','BREWRUSH',3.55,.65,0,3.99,.17,'#6a4d32');}
+    if(level===18){
+      g.position.set(-5.42,.20,-2.45);
+      k.box(g,1.83,.15,2.10,0,-.085,0,streetMaterial('wood'));
+      k.box(g,1.48,.75,.71,0,.39,-.60,streetMaterial('wood',0x648178));
+      k.box(g,1.58,.12,.79,0,.82,-.60,0xf3e2c6);
+      for(const z of [-.9,.9])k.box(g,.15,2.45,.15,-.72,1.25,z,PALETTE.dark);
+      k.box(g,1.85,.13,2.18,-.10,2.53,0,streetMaterial('roof'));
+      board(g,k,'PREP','EXTENSION',1.32,.40,-.1,2.56,1.13,'#375e50');
+    }
+    if(level===40){
+      g.position.set(5.45,.20,-2.45);
+      k.box(g,1.73,.15,2.35,0,-.075,0,streetMaterial('wood'));
+      k.box(g,1.45,.73,.64,0,.36,.58,streetMaterial('wood',0x6b8b7a));k.box(g,1.56,.10,.72,0,.78,.58,PALETTE.cream);
+      for(const z of [-.94,.94])k.box(g,.11,2.42,.11,.69,1.21,z,PALETTE.dark);
+      k.box(g,1.85,.16,2.40,0,2.48,0,streetMaterial('roof'));
+      board(g,k,'PICKUP','EXPRESS',1.35,.38,0,2.46,1.25,'#36645b');
+    }
+    if(level===60||level===85){
+      g.position.set(level===60?-5.48:5.40,.20,-3.1);
+      k.box(g,1.44,.11,.72,0,1.40,-.53,streetMaterial('wood'));
+      for(let i=0;i<4;i++)k.cyl(g,.09,.08,.20,-.53+i*.35,1.55,-.53,PALETTE.cream,10);
+      k.box(g,1.48,.11,.72,0,2.0,-.53,streetMaterial('wood'));
+      for(let i=0;i<4;i++)k.box(g,.24,.28,.28,-.53+i*.35,2.20,-.53,0xc4ab79);
+    }
+    if(level===25){g.position.set(-.22,.20,-4.23);for(const x of [-3.9,3.9])k.box(g,.17,.81,.19,x,3.08,0,PALETTE.wood);k.box(g,8.24,.15,.32,0,3.53,0,PALETTE.brass);k.box(g,9.12,.20,.79,0,3.66,-.25,streetMaterial('roof'));board(g,k,'SPECIALTY COFFEE','BREWRUSH',3.55,.65,0,3.99,.17,'#6a4d32');}
     root.add(g);kioskMilestones.push(g);
   }
   batchStreetScenery(root,new Set([car,...kioskMilestones,...Object.values(upgradeGroups).flat()]));
@@ -419,7 +449,10 @@ export function buildStreetStation(st,makeCup){
   const crown=new THREE.Group();g.add(crown);k.box(crown,1.20,.13,.06,0,.60,.534,PALETTE.brass,false);k.box(crown,.25,.22,.38,-.57,1.65,-.11,0x3b5f55);crown.visible=false;
   const led=k.sphere(g,.052,.53,1.18,.35,0x4ade80);led.material=new THREE.MeshBasicMaterial({color:0x4ade80});
   const readyCup=makeCup(0xfff7e5,st.accent);readyCup.position.set(.52,.98,.38);readyCup.visible=false;g.add(readyCup);
-  const lockPad=new THREE.Group();g.add(lockPad); // no phantom equipment on locked worktops
+  const lockPad=new THREE.Group();g.add(lockPad);
+  // An unused station is an empty planned work area, not a pre-built cabinet.
+  for(const x of [-.72,.72])k.box(lockPad,.035,.013,.92,x,.025,0,0xb8a17e,false);
+  for(const z of [-.44,.44])k.box(lockPad,1.42,.013,.035,0,.025,z,0xb8a17e,false);
   const hitBox=new THREE.Mesh(new THREE.BoxGeometry(1.62,1.76,1.16),new THREE.MeshBasicMaterial({visible:false}));hitBox.position.y=.85;hitBox.userData={type:'station',stationId:st.id};g.add(hitBox);
   g.userData={stationId:st.id,base,drawer,handle,top,machine,trim,crown,led,readyCup,lockPad,tier2,street:true,bounce:0};
   return {group:g,hitBox};
