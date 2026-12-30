@@ -116,6 +116,7 @@ const sceneMgr = new SceneManager(document.getElementById('canvas-wrap'), (hit) 
 });
 
 sceneMgr.setQuality(state.settings.graphics);
+sceneMgr.setLighting(state.settings.lighting);
 sceneMgr.applyLocation(economy.getLocation(state));
 
 const stationMgr = new StationManager(sceneMgr, economy);
@@ -293,6 +294,7 @@ function renderHud() {
   if (locIcon.dataset.location !== loc.id) { locIcon.dataset.location = loc.id; locIcon.innerHTML = locationIcon(loc.id); }
   document.getElementById('hud-loc-name').textContent = loc.name;
   document.getElementById('btn-city-overview').classList.toggle('hidden',!sceneMgr.cameraCtrl.cityLayout||!!sceneMgr.districtScene);
+  document.getElementById('cozy-lighting-setting').classList.toggle('hidden',loc.id!=='cozy_cafe');
   document.getElementById('hud-level').textContent = `Lv ${state.level}`;
   const need = state.level * 120;
   document.getElementById('hud-xp-fill').style.width = `${Math.min(100, (state.xp / need) * 100)}%`;
@@ -562,6 +564,7 @@ function syncOverlays() {
     if(existing)existing.count++;
     else orders.set(bubble.stationId,{...bubble,count:1});
   }
+  overlayLayer.classList.toggle('cozy-roof-view',!!sceneMgr.locationGroup?.userData.cozyExterior?.visible);
   const seenCust = new Set();
   for (const ov of orders.values()) {
     seenCust.add(ov.stationId);
@@ -816,18 +819,27 @@ document.getElementById('btn-settings-close').addEventListener('click', () => {
     saveMgr.save(state);
   };
 });
-document.querySelectorAll('.seg-btn').forEach((b) => {
+document.querySelectorAll('[data-gfx]').forEach((b) => {
   b.classList.toggle('active', b.dataset.gfx === state.settings.graphics);
   b.onclick = () => {
     state.settings.graphics = b.dataset.gfx;
-    document.querySelectorAll('.seg-btn').forEach((x) => x.classList.toggle('active', x === b));
+    document.querySelectorAll('[data-gfx]').forEach((x) => x.classList.toggle('active', x === b));
     sceneMgr.setQuality(state.settings.graphics);
     saveMgr.save(state);
+  };
+});
+document.querySelectorAll('[data-lighting]').forEach(b=>{
+  b.classList.toggle('active',b.dataset.lighting===(state.settings.lighting||'day'));
+  b.onclick=()=>{
+    state.settings.lighting=b.dataset.lighting;
+    document.querySelectorAll('[data-lighting]').forEach(x=>x.classList.toggle('active',x===b));
+    sceneMgr.setLighting(state.settings.lighting);saveMgr.save(state);
   };
 });
 document.getElementById('btn-reset-save').addEventListener('click', () => {
   if (!window.confirm('Reset all café progress on this device? This cannot be undone.')) return;
   state = saveMgr.reset();
+  sceneMgr.setLighting(state.settings.lighting);
   customerMgr.clear();
   stationMgr.resetRuntime();
   if(sceneMgr.districtScene)returnToCafe();

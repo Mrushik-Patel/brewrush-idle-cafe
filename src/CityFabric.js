@@ -14,7 +14,7 @@ function building(g,k,x,z,w,d,floors,style,seed){
   const brick=streetMaterial('brick',style===1?0xb0a99f:0xbdb3a1);
   const wall=style===0?limestone:style===1?brick:k.mat(0xbac2bd,.81);
   const trim=k.mat(style===1?0xb5ab9c:0x929b93,.79);
-  const glass=k.mat(style===2?0x4e6168:0x445d62,.22,.48);
+  const glass=k.mat(style===2?0x537e9a:0x47748a,.22,.48);
   const lit=k.mat(0xa0a9a0,.43,.15);
   const shadow=k.mat(0x353e3c,.8);
   const steel=k.mat(0x777e7d,.46,.45);
@@ -71,7 +71,7 @@ const farMats=new Map();
 function farFacade(style,floors,bays){
   const key=style+':'+floors+':'+bays;if(farMats.has(key))return farMats.get(key);
   const c=document.createElement('canvas');c.width=256;c.height=256;
-  const ctx=c.getContext('2d'),base=['#b8b1a4','#997f70','#a9b3af'][style];
+  const ctx=c.getContext('2d'),base=['#cec9b9','#ba947b','#b1c6cc'][style];
   ctx.fillStyle=base;ctx.fillRect(0,0,256,256);
   const randomValue=random(style*734+floors*13+bays);
   for(let i=0;i<850;i++){ctx.fillStyle=i%2?'#ffffff13':'#181b1c13';ctx.fillRect(randomValue()*256,randomValue()*256,2,2);}
@@ -80,7 +80,7 @@ function farFacade(style,floors,bays){
     const ww=bw*(style===2?.82:.62),hh=bh*(style===2?.83:.64);
     const x=i*bw+(bw-ww)/2,y=j*bh+(bh-hh)/2;
     ctx.fillStyle='#424d4d';ctx.fillRect(x-2,y-2,ww+4,hh+4);
-    const grad=ctx.createLinearGradient(x,y,x+ww,y+hh);grad.addColorStop(0,'#899da0');grad.addColorStop(.38,'#5e747a');grad.addColorStop(1,'#34464b');
+    const grad=ctx.createLinearGradient(x,y,x+ww,y+hh);grad.addColorStop(0,'#a4c9e2');grad.addColorStop(.38,'#668eac');grad.addColorStop(1,'#36566f');
     ctx.fillStyle=grad;ctx.fillRect(x,y,ww,hh);ctx.fillStyle='#b8bbb3';ctx.fillRect(x+ww/2,y,1.5,hh);ctx.fillRect(x-2,y+hh+1,ww+4,2);
   }ctx.fillStyle='#858981';ctx.fillRect(0,(j+1)*bh-2,256,2);}
   const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;
@@ -159,7 +159,7 @@ export function buildCityFabric({cozy=false}={}){
   // Arterials continue beyond the existing café road, avoiding grade changes.
   for(const x of ROAD_X)k.box(streets,5.5,.09,114,x,-.015,0,streetMaterial('asphalt'),false);
   for(const z of ROAD_Z){
-    if(z===8){for(const x of [-53.5,53.5])k.box(streets,27,.09,cozy?4:5.4,x,-.015,cozy?7.8:8,streetMaterial('asphalt'),false);}
+    if(z===8){for(const x of [-53.5,53.5])k.box(streets,27,.09,cozy?6:5.4,x,-.015,cozy?8.3:8,streetMaterial('asphalt'),false);}
     else k.box(streets,134,.09,5.5,0,-.015,z,streetMaterial('asphalt'),false);
   }
   for(const x of ROAD_X)for(let z=-55;z<56;z+=3.1)if(!ROAD_Z.some(y=>Math.abs(y-z)<3.5))k.box(streets,.095,.012,1.55,x,.04,z,P.paint,false);

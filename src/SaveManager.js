@@ -64,6 +64,7 @@ export function createDefaultState() {
       haptics: true,
       notifications: true,
       graphics: 'medium',
+      lighting: 'day',
     },
     firstLaunchTs: Date.now(),
     lastSaveTs: Date.now(),

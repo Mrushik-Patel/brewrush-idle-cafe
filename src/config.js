@@ -6,6 +6,7 @@ export const GRAPHICS_PRESETS = {
   low: { dpr: 1, shadows: false, maxParticles: 24, maxCustomers: 5 },
   medium: { dpr: 1.5, shadows: true, maxParticles: 48, maxCustomers: 7 },
   high: { dpr: 2, shadows: true, maxParticles: 80, maxCustomers: 9 },
+  ultra: { dpr: 2.25, shadows: true, maxParticles: 80, maxCustomers: 9 },
 };
 
 export const MILESTONES = [10, 25, 50, 100];

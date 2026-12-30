@@ -23,7 +23,7 @@ export const isQueueState=state=>state==='walking_to_queue'||state==='queued'||s
 // around the central counter and other physical tables. A* works on the
 // small terrace, does not require a new dependency or save format.
 export function planDiningRoute(from,to,obstacles=[]){
-  const step=.32,minX=-11.8,maxX=11.8,minZ=-3.4,maxZ=5.2;
+  const step=.32,minX=-11.8,maxX=11.8,minZ=-4.6,maxZ=5.2;
   const nx=Math.round((maxX-minX)/step)+1,nz=Math.round((maxZ-minZ)/step)+1;
   const point=(ix,iz)=>({x:minX+ix*step,z:minZ+iz*step});
   const coord=p=>[Math.max(0,Math.min(nx-1,Math.round((p.x-minX)/step))),Math.max(0,Math.min(nz-1,Math.round((p.z-minZ)/step)))];

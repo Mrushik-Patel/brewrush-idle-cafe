@@ -1,0 +1,122 @@
+[
+  {
+    "file": "cozy-cake.glb",
+    "source": "https://polyhaven.com/a/strawberry_chocolate_cake",
+    "asset": "strawberry_chocolate_cake",
+    "author": "Kuutti Siitonen",
+    "license": "CC0",
+    "source_gltf": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/strawberry_chocolate_cake/strawberry_chocolate_cake_1k.gltf",
+    "source_gltf_md5": "060570af2cd543750b34d5a520dcc695",
+    "source_dependencies": [
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/strawberry_chocolate_cake/strawberry_chocolate_cake_arm_1k.jpg",
+        "md5": "359a461cc65d23755b389bde0ad1a36d"
+      },
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/strawberry_chocolate_cake/strawberry_chocolate_cake.bin",
+        "md5": "4d0586780a0c750d3be11676476faf11"
+      },
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/strawberry_chocolate_cake/strawberry_chocolate_cake_diff_1k.jpg",
+        "md5": "a652617eedc0c3c16b938c37f78efb96"
+      },
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/strawberry_chocolate_cake/strawberry_chocolate_cake_nor_gl_1k.jpg",
+        "md5": "69cd18f0a333af320c6d90a0c0387016"
+      }
+    ],
+    "processed": "Source geometry and PBR channels retained; 512px JPEG embedded in GLB.",
+    "sha256": "26222af3ebf1ea8f90d51e5faf274e65f28d1cf3c403e79107b111bb10781005",
+    "bytes": 917956
+  },
+  {
+    "file": "cozy-shelf.glb",
+    "source": "https://polyhaven.com/a/steel_frame_shelves_02",
+    "asset": "steel_frame_shelves_02",
+    "author": "James Ray Cock",
+    "license": "CC0",
+    "source_gltf": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/steel_frame_shelves_02/steel_frame_shelves_02_1k.gltf",
+    "source_gltf_md5": "2721da90ac0e6857d58b15ec06c7470e",
+    "source_dependencies": [
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/steel_frame_shelves_02/steel_frame_shelves_02_nor_gl_1k.jpg",
+        "md5": "bee70b9082accaa614259d96faa8e1da"
+      },
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/steel_frame_shelves_02/steel_frame_shelves_02.bin",
+        "md5": "24dc26b5dd182ba25736a3c13170b080"
+      },
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/steel_frame_shelves_02/steel_frame_shelves_02_diff_1k.jpg",
+        "md5": "03a852fa7c2e62512ba74a6b4bf8ef67"
+      },
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/steel_frame_shelves_02/steel_frame_shelves_02_arm_1k.jpg",
+        "md5": "1d5b59cc3d07b56bfb32e2f9615855d0"
+      }
+    ],
+    "processed": "Source geometry and PBR channels retained; 512px JPEG embedded in GLB.",
+    "sha256": "ab78e411e4a242bb279b4e45ca7c47fc21d57030240b76cecfacaeccc288d539",
+    "bytes": 261712
+  },
+  {
+    "file": "cozy-chair.glb",
+    "source": "https://polyhaven.com/a/dining_chair_02",
+    "asset": "dining_chair_02",
+    "author": "James Ray Cock",
+    "license": "CC0",
+    "source_gltf": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/dining_chair_02/dining_chair_02_1k.gltf",
+    "source_gltf_md5": "5aff75016e0943e84161de89dcc3ceb8",
+    "source_dependencies": [
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/dining_chair_02/dining_chair_02.bin",
+        "md5": "b7f8a91c0a5249d02de7885f3b242c4e"
+      },
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/dining_chair_02/dining_chair_02_nor_gl_1k.jpg",
+        "md5": "9c0e1003f9c8859a2e5c2c7f92a8f238"
+      },
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/dining_chair_02/dining_chair_02_diff_1k.jpg",
+        "md5": "6b7b8e4ac0a3aad9ecdf314a97b0ef75"
+      },
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/dining_chair_02/dining_chair_02_arm_1k.jpg",
+        "md5": "2b16c9ddb3ea83d200b02de54a4fdcb8"
+      }
+    ],
+    "processed": "Source geometry and PBR channels retained; 512px JPEG embedded in GLB.",
+    "sha256": "573cfbcb8f9caf7ebe1a88548bb98f0b5554cd356d94c39d2e64c022af7ff4fd",
+    "bytes": 668408
+  },
+  {
+    "file": "cozy-table.glb",
+    "source": "https://polyhaven.com/a/round_wooden_table_01",
+    "asset": "round_wooden_table_01",
+    "author": "Ulan Cabanilla",
+    "license": "CC0",
+    "source_gltf": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/round_wooden_table_01/round_wooden_table_01_1k.gltf",
+    "source_gltf_md5": "9a2ad4a55a88ee7493a842026d944abc",
+    "source_dependencies": [
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/round_wooden_table_01/round_wooden_table_01_nor_gl_1k.jpg",
+        "md5": "3d0f124a495db5eeca16db53c188729d"
+      },
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/round_wooden_table_01/round_wooden_table_01_arm_1k.jpg",
+        "md5": "2dc3f86e564b407141c6c216760d8bb6"
+      },
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/round_wooden_table_01/round_wooden_table_01_diff_1k.jpg",
+        "md5": "4be9c5bc6b73f42541fb461c19169c56"
+      },
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/round_wooden_table_01/round_wooden_table_01.bin",
+        "md5": "b907851fab9d7552cef8a12858acc869"
+      }
+    ],
+    "processed": "Source geometry and PBR channels retained; 512px JPEG embedded in GLB.",
+    "sha256": "360513198eff955188449ef27159b99669cc509b61d1cf802ec6ea206933cb78",
+    "bytes": 342084
+  }
+]

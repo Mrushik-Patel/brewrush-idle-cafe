@@ -29,3 +29,10 @@
 - [Wide Street 02](https://polyhaven.com/a/wide_street_02), Sergej Majboroda, CC0; the original HDR photo is reduced in linear space to a 256x128 reflection/illumination probe. The existing sky remains the background.
 - [vsim MakeHuman character library](https://github.com/kunalkushwaha/vsim/blob/main/packages/assets/library/CREDITS.md), MakeHuman/MPFB 2 (CC0 generated body, skin, clothing, shoes). The included `suited.glb` is geometry-decimated and texture-optimized; its walk derives from CMU Graphics Lab Motion Capture Database subject 07 trial 01 (free for all uses); other clips are vsim-authored (MIT; copied `vendor/VSIM-LICENSE.txt`). Runtime shirt tinting and hair/hat additions are original. Original data hashes are recorded in the asset manifests.
 - `vendor/SkeletonUtils.js` is from [Three.js r170](https://github.com/mrdoob/three.js/blob/r170/examples/jsm/utils/SkeletonUtils.js), MIT (existing `vendor/THREE-LICENSE.txt`).
+
+### V8.1 Cozy Café authored models
+All four models below are independently verified CC0 on their respective original asset pages (https://polyhaven.com/license). Original glTF and included dependency MD5 values plus processed GLB SHA-256 and preparation are recorded in `assets/models/cozy-source-manifest.json`. Meshes and AO/roughness/metalness/normal/diffuse channels kept; textures downsampled and embedded offline to limit download.
+- Strawberry Chocolate Cake — Kuutti Siitonen, https://polyhaven.com/a/strawberry_chocolate_cake
+- Steel Frame Shelves 02 — James Ray Cock, https://polyhaven.com/a/steel_frame_shelves_02
+- Dining Chair 02 — James Ray Cock, https://polyhaven.com/a/dining_chair_02
+- Round Wooden Table 01 — Ulan Cabanilla, https://polyhaven.com/a/round_wooden_table_01

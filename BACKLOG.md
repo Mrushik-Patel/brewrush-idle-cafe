@@ -14,3 +14,5 @@
 
 - [x] P1/P3: expand Street Cart and Cozy Cafe into a navigable city fabric, ground-projected pan, mouse wheel / touch pinch, overview and reset; camera and city rendering browser regression.
 - [ ] P3/P5: connect visible city plots and owned businesses into a single operational logistics/expansion map; city surroundings currently decorative, ownership districts remain separately interactive. Continue realism acceptance and physical Android profiling, without rewriting existing saves.
+
+- [ ] V8.1 strict visual override: Cozy architecture, four authored CC0 GLBs, true indoor seat test, color/UI and local day/night/Ultra delivered in first slice. Owner visual acceptance still open. Continue varied realistic humans, fully authored equipment and vehicles, city nighttime lights, physically believable foliage, material AO/roughness/indirect detail, controlled camera rotation and street inspection, traffic logic, and physical Android profiling before any further map size increase. See ART_DIRECTION_V81.md.

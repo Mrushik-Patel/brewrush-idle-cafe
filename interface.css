@@ -226,3 +226,48 @@ button:focus-visible {outline:2px solid #d4b877;outline-offset:2px;}
 .district-view #bottom-nav,.district-view #boost-fab-wrap,.district-view #overlay-layer,.district-view #fx-layer,.district-view #objective-banner{display:none!important;}
 .district-open{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border:1px solid #becdbd;border-radius:7px;background:#dce9da;color:#314b3e;font-size:.74rem;font-weight:700;}
 @media (max-height:430px){.district-bar{top:51px;padding:4px 7px;gap:7px;font-size:.72rem;}.district-bar .btn{min-height:30px;padding:4px 9px;}}
+
+/* V8.1 city daylight identity: deep navy/blue controls, warm gold actions,
+   clean porcelain surfaces and high contrast. Original BrewRush icons and
+   layouts remain unchanged; readability does not depend on color alone. */
+:root {
+  --ui-ink:#173e50;--ui-muted:#496773;--ui-dark:#173f52;--ui-panel:#eaf5f8;--ui-ivory:#fcfeff;
+  --ui-edge:#7daeb9;--ui-depth:0 3px 0 #24566b,0 5px 10px #102c4166;
+  --espresso:#173e50;--muted:#486675;--cream:#f0f9fb;--latte:#d9edf1;--sage:#208e86;--sage-dark:#12645d;--amber:#ffd16a;--amber-dark:#b67616;--gold:#ffca50;--gem:#3eb3c0;
+}
+.pill{background:linear-gradient(170deg,#376d84f5,#163d55f8 72%);border-color:#80b7c9;box-shadow:0 2px 0 #102d40,0 4px 10px #102e4966,inset 0 1px 0 #d8f6ff4b}
+.resource-label{color:#c8edf5}.pill-sub{color:#9cf0ba}.cafe-pill{border-color:#9bd2da}
+.lvl-tag{background:linear-gradient(#fff1ad,#f8bb43);color:#45381c;border-color:#c48923}
+.mini-bar{background:#14374a;border-color:#88bac7}.mini-bar-fill{background:linear-gradient(90deg,#7ce2c1,#ffe068)}
+.circle-btn,.circle-btn.sm-btn,.btn-cream{background:linear-gradient(180deg,#ffffff 0%,#e0f4fb 50%,#b5dce9 100%);border-color:#72a9bf;color:#16435d;box-shadow:var(--ui-depth),inset 0 1px 0 #fff}
+.circle-btn .ui-icon,.nav-btn .ui-icon,.row-icon .ui-icon{filter:drop-shadow(0 2px 1px #173b5144) saturate(1.25)}
+#btn-city-overview{background:linear-gradient(#e2f9ff,#94d8e9);border-color:#73bed2}
+.objective-banner{background:linear-gradient(#306575f3,#153d50f8);border-color:#75a9b4;color:#fff}
+.claim-chip,.btn-amber,.boost-fab{background:linear-gradient(180deg,#fff6be 0%,#ffd55a 37%,#ffba31 100%);border-color:#ca8f1f;color:#563b0b;box-shadow:0 3px 0 #b87818,0 5px 10px #21374455,inset 0 1px 0 #ffffe4}
+.nav-btn{background:linear-gradient(180deg,#ffffff 2%,#e6f5fa 55%,#bcdae8 100%);border-color:#7baac1;color:#1b465c;box-shadow:var(--ui-depth),inset 0 1px 0 #fff;border-radius:10px}
+.nav-btn.active{background:linear-gradient(180deg,#3ac0d1 0%,#218fae 55%,#17678e 100%);border-color:#b7edf0;color:#fff;box-shadow:0 3px 0 #124761,0 6px 13px #122f4e66,inset 0 1px 0 #e1ffff99}
+.nav-btn.active::after{background:#ffe16a}
+.nav-btn .dot{background:#ffcb48;border-color:#ae7c1d}
+.btn-sage,.toggle.on{background:linear-gradient(#43c29a,#168977);border-color:#197e74;color:#fff;--button-edge:#116254}
+.btn-gem{background:linear-gradient(#57c9db,#238aa8);border-color:#409eb6;--button-edge:#185f79}
+.btn-danger{background:linear-gradient(#f09884,#bc6254);border-color:#ab5146}
+.btn:disabled{background:linear-gradient(#e7eff1,#cadde1)!important;color:#657d86!important;border-color:#bfd1d5}
+.bottom-sheet,.modal-card{background:linear-gradient(155deg,#f9fdff,#d4eaf3);border-color:#81b3c4;color:#1b4053;box-shadow:0 4px 0 #2c6078,0 10px 24px #16304e66,inset 0 1px 0 #fff}
+#bottom-sheet .sheet-header{background:linear-gradient(150deg,#347e96,#1b4e70);border-bottom-color:#7db7c8;color:#fff}
+.sheet-kicker{color:#ffdc80}#sheet-subtitle{color:#d7f2fa}
+#bottom-sheet .bulk-toggle,.seg-group,.empire-tabs{background:#c8e1e9;border-color:#9abfcc}
+#bottom-sheet .bulk-btn,.seg-btn,.emp-tab{color:#20516b}
+#bottom-sheet .bulk-btn.active,.seg-btn.active,.emp-tab.active{background:linear-gradient(#41b7cb,#2382a4);color:#fff;box-shadow:inset 0 1px 0 #d4fcff}
+.row-card,.setting-row,.kpi-card{background:linear-gradient(#fff,#edf7fa);border-color:#bad7e2;box-shadow:0 2px 0 #b6d2de}
+.row-icon{background:linear-gradient(160deg,#e9faff,#c0e6ed);border-color:#a0cbd8}
+.row-info p,.modal-card p{color:#486976}.modal-card h2{color:#204d64}
+.order-bubble{background:linear-gradient(#fff,#d8f2fc);border-color:#92becf;box-shadow:0 2px 0 #5a95ac,0 3px 8px #193e5855}
+.order-bubble::after{background:#d8f2fc;border-color:#92becf}
+.station-bar{background:linear-gradient(#397e95,#14455d);border-color:#8fc3d3}
+.station-bar.ready{background:linear-gradient(#43bd97,#15866e);border-color:#bbf1d4}
+.station-bar-fill{background:linear-gradient(90deg,#ffce5f,#78e1c1)}
+.toast,.district-bar{background:#1f516bef;border-color:#8bc9dc;color:#fff}
+.boost-popover,.pop-btn{background:linear-gradient(#fbfeff,#dbeef6);border-color:#94c1d0;color:#24506a}
+.reward-box{background:linear-gradient(#d9f8ed,#b0e3d5);border-color:#90cdbc;color:#176657}
+
+#overlay-layer.cozy-roof-view {visibility:hidden;pointer-events:none;}

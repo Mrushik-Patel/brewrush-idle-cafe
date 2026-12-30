@@ -300,7 +300,7 @@ export class SceneManager {
     this.streetSky=loadPhotographicSky((probe,sky)=>{
       if(this.streetReflection)this.streetReflection.dispose();
       this.streetReflection=probe;this.streetSky=sky;
-      if(this.usesDetailedWorld){this.scene.environment=this._worldProbe();this.scene.background=sky;if(this.districtScene){this.districtScene.environment=probe;this.districtScene.background=sky;}}
+      if(this.usesDetailedWorld){this.scene.environment=this._worldProbe();if(this.activeLocationId!=='cozy_cafe'||this.lightingBlend<.7)this.scene.background=sky;if(this.districtScene){this.districtScene.environment=probe;this.districtScene.background=sky;}}
     });
     this.urbanProbe=null;
     loadUrbanProbe(probe=>{this.urbanProbe=probe;if(this.usesDetailedWorld)this.scene.environment=this._worldProbe();});
@@ -345,15 +345,40 @@ export class SceneManager {
     this.renderer.shadowMap.enabled = preset.shadows;
     this.sunLight.castShadow = preset.shadows;
     if(this.districtSun)this.districtSun.castShadow=preset.shadows;
-    const mapSize=this.quality==='high'?2048:1024;
+    const mapSize=this.quality==='ultra'?3072:this.quality==='high'?2048:1024;
     if(this.sunLight.shadow.mapSize.x!==mapSize){if(this.sunLight.shadow.map)this.sunLight.shadow.map.dispose();this.sunLight.shadow.map=null;this.sunLight.shadow.mapSize.set(mapSize,mapSize);}
     this.maxParticles = preset.maxParticles;
     this.syncWorldGraphics();
   }
 
+  setLighting(mode){
+    this.lightingMode=['day','night','auto'].includes(mode)?mode:'day';
+    this.lightingBlend=this.lightingMode==='night'?1:0;
+  }
+  _updateCozyLighting(dt){
+    if(this.activeLocationId!=='cozy_cafe'||!this.locationGroup)return;
+    // Purely visual illumination: no economy or time-of-day gameplay effects.
+    const target=this.lightingMode==='night'?1:this.lightingMode==='auto'?
+      THREE.MathUtils.smoothstep(Math.sin(this.clock/180-1.2),.15,.94):0;
+    this.lightingBlend=THREE.MathUtils.lerp(this.lightingBlend||0,target,Math.min(1,dt*1.7));
+    const night=this.lightingBlend;
+    this.hemi.intensity=THREE.MathUtils.lerp(.78,.40,night);
+    this.hemi.color.setHex(0xd2eaff).lerp(new THREE.Color(0x526a9c),night);
+    this.sunLight.intensity=THREE.MathUtils.lerp(2.35,.13,night);
+    this.sunLight.color.setHex(0xffefdb).lerp(new THREE.Color(0x9fb9ea),night);
+    this.scene.environmentIntensity=THREE.MathUtils.lerp(.75,.14,night);
+    this.renderer.toneMappingExposure=THREE.MathUtils.lerp(1.05,1.05,night);
+    this.scene.background=night>.72?new THREE.Color(0x17263c):(this.streetSky||new THREE.Color(0xa7bcc8));
+    if(this.scene.fog)this.scene.fog.color.setHex(0xa7bcc8).lerp(new THREE.Color(0x27374e),night);
+    const shell=this.locationGroup.getObjectByName('cozy_architecture');
+    for(const material of shell?.userData.cozyWarmMaterials||[])material.emissiveIntensity=.85+night*2.5;
+    for(const child of shell?.children||[])if(child.userData.cozyInteriorLight)child.intensity=.15+night*18;else if(child.userData.cozyStreetLight)child.intensity=night*12;
+    const exterior=this.locationGroup.userData.cozyExterior;if(exterior)exterior.visible=this.cameraCtrl.zoom<.62;
+  }
+
   syncWorldGraphics(){
     if(!this.locationGroup)return;
-    const high=this.quality==='high';
+    const high=this.quality==='high'||this.quality==='ultra';
     this.locationGroup.traverse(o=>{if(o.userData.planarWater)o.visible=high;});
     const color=this.scene.fog?.color?.clone()||new THREE.Color(0xa7bcc8);
     this.scene.fog=this.cityFabric?(high?new THREE.FogExp2(color,.007):new THREE.Fog(color,48,130)):(high?new THREE.FogExp2(color,.013):new THREE.Fog(color,35,82));
@@ -962,14 +987,14 @@ export class SceneManager {
     this.scene.backgroundIntensity=1;
     this.scene.fog=new THREE.Fog(loc.id==='rooftop_cafe'?0xb9b5ad:0xa7bcc8,35,82);
     this.syncWorldGraphics();
-    this.hemi.color.setHex(0xc4def1);this.hemi.groundColor.setHex(0x8d8174);this.hemi.intensity=loc.id==='airport_lounge'?.55:.46;
-    this.sunLight.color.setHex(loc.id==='rooftop_cafe'?0xffc794:0xffdfb7);
-    this.sunLight.intensity=loc.id==='airport_lounge'?1.74:2.0;
+    this.hemi.color.setHex(0xd1eaff);this.hemi.groundColor.setHex(0xa7a59b);this.hemi.intensity=loc.id==='airport_lounge'?.64:.75;
+    this.sunLight.color.setHex(loc.id==='rooftop_cafe'?0xffd5ac:0xfff0d9);
+    this.sunLight.intensity=loc.id==='airport_lounge'?1.85:2.35;
     this.sunLight.position.set(-10,16,11);
     this.sunLight.target.position.set(0,0,0);
     Object.assign(this.sunLight.shadow.camera,{left:-12,right:12,top:12,bottom:-12});this.sunLight.shadow.camera.updateProjectionMatrix();
     this.sunLight.shadow.normalBias=.013;
-    this.renderer.toneMappingExposure=loc.id==='airport_lounge'?.99:.94;
+    this.renderer.toneMappingExposure=loc.id==='airport_lounge'?1.02:1.06;
     this.stationMeshes=this.streetStations;this.stationHitTargets=this.streetHitTargets;
     for(const g of this.stationMeshes.values())finishDetailedStation(g,loc.id);
     this.cameraCtrl.setStreetLayout(true,!!this.cityFabric);
@@ -981,6 +1006,7 @@ export class SceneManager {
 
   getDiningOptions(){
     const seats=[],obstacles=[{minX:-5.12,maxX:5.12,minZ:-4.8,maxZ:1.27}];
+    if(this.activeLocationId==='cozy_cafe')for(const x of [-7.50,7.50])obstacles.push({minX:x-.20,maxX:x+.20,minZ:-6.10,maxZ:1.34});
     if(!this.locationGroup)return {seats,obstacles};
     this.locationGroup.updateMatrixWorld(true);
     this.locationGroup.traverseVisible(g=>{
@@ -1174,6 +1200,7 @@ export class SceneManager {
   update(dt) {
     this.clock += dt;
     this.cameraCtrl.update(dt);
+    if(!this.districtScene)this._updateCozyLighting(dt);
     if(this.cityFabric){
       tickCityFabric(this.cityFabric,dt,this.cameraCtrl);
       const t=this.cameraCtrl.target;

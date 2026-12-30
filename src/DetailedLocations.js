@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { kit, board, building, windowFrame, tree, planter, bench, lamp, vehicle, patioSet, batchStreetScenery } from './StreetCartScene.js';
 import { streetMaterial } from './StreetMaterials.js';
 import { attachCafeModel } from './RealCafeModels.js';
+import {buildCozyArchitecture} from './CozyArchitecture.js';
 import { Reflector } from '../vendor/Reflector.js';
 
 // Distinct original cutaway worlds. Interactive stations intentionally retain
@@ -66,47 +67,39 @@ function shelf(k,root,x,z,w=2.1){
   }
 }
 function urbanStreet(k,root){
-  k.box(root,78,.27,64,0,-.24,0,streetMaterial('paving'),false);
-  k.box(root,80,.09,4.0,0,-.025,7.8,streetMaterial('asphalt'),false);
-  k.box(root,80,.12,.22,0,.015,5.74,0xb8b9ab);
-  for(let x=-38;x<39;x+=2.9)k.box(root,1.4,.015,.07,x,.029,7.80,0xe7d9bf,false);
-  k.box(root,80,.12,.22,0,.015,9.86,0xb8b9ab);
+  k.box(root,78,.27,64,0,-.24,0,streetMaterial('grass',0xb5df93),false);
+  // Paving belongs to a street or building apron, not the entire city.
+  k.box(root,48,.13,23.5,0,-.039,-6.55,streetMaterial('paving',0xdce3dd),false);
+  k.box(root,80,.12,1.7,0,-.037,12.1,streetMaterial('paving',0xdce3dd),false);
+  // Green tree pits and street planting separate commercial sidewalk from road.
+  for(const [x,z,w,d] of [[-12.3,-.9,1.7,1.8],[-11.2,3.2,.9,.85],[11,-.3,1.8,2.0],[11.4,4.6,.9,.9],[-9,11.9,1.4,1.0],[-3,12.4,1.5,1.1]]){
+    k.box(root,w,.075,d,x,.055,z,streetMaterial('grass',0xa6d47f),false);
+    for(const xx of [-w/2,w/2])k.box(root,.08,.10,d,x+xx,.06,z,0xb3bdb4,false);
+    for(const zz of [-d/2,d/2])k.box(root,w,.10,.08,x,.06,z+zz,0xb3bdb4,false);
+  }
+  // Fresh planted verges framing the opposite sidewalk.
+  for(const x of [-16,-9,-2,5,12,19]){
+    k.box(root,5.9,.08,.85,x,.025,11.9,streetMaterial('grass',0xb7e48c),false);
+  }
+  k.box(root,80,.09,6.0,0,-.025,8.30,streetMaterial('asphalt'),false);
+  k.box(root,80,.12,.22,0,.015,5.24,0xb8b9ab);
+  for(let x=-38;x<39;x+=2.9)k.box(root,1.4,.015,.07,x,.029,8.30,0xe7d9bf,false);
+  k.box(root,80,.12,.22,0,.015,11.36,0xb8b9ab);
+  for(const x of [-8.4,-1.5,5.7]){
+    k.box(root,.38,.018,.27,x,.038,5.43,k.mat(0x414b50,.71,.42),false);
+    for(let i=0;i<7;i++)k.box(root,.02,.006,.25,x-.15+i*.05,.05,5.43,0x949d9d,false);
+  }
+  for(let j=0;j<9;j++)k.box(root,1.38,.013,.26,-10.05,.042,5.66+j*.65,0xf3f2de,false);
   k.box(root,17,.09,7.1,-4.0,.01,13.4,streetMaterial('grass'),false);
   for(const [x,z] of [[-12.3,-.9],[-11.2,3.2],[11,-.3],[11.4,4.6],[-9,11.1],[-3,12.4]])tree(root,k,x,z,1.04);
   lamp(root,k,-7.7,5.2);lamp(root,k,6.9,5.2);bench(root,k,-9.4,3.5);
   for(const [x,z,w,h,t,name] of [[-10,-6,4.5,4.7,0x6d8b77,'PARKSIDE'],[10,-6,4.4,4.1,0x718078,'BOOKS & CO'],[-13.7,-12,5.4,5.1,0x847563,'WEST END'],[-6.8,-12,5.2,5.8,0x758983,'BOTANIC'],[0,-12,5.4,5.4,0x8c7862,'MAPLE HOUSE'],[6.8,-12,5.3,6,0x758783,'URBAN ROAST'],[13.4,-12,5,4.9,0x8b7c65,'FRESH MART']])
-    building(root,k,{x,z,w,h,d:3.5,color:0xe3d1b7,trim:t,name,sub:'NEIGHBORHOOD',roof:h<5.3?'gable':'flat',windows:2});
-  const car=vehicle(k,0xa56c57);car.position.set(-12,.06,8.35);root.add(car);return car;
+    building(root,k,{x,z,w,h,d:3.5,color:0xe3d1b7,trim:t,name,sub:'NEIGHBORHOOD',roof:h<5.3?'gable':'flat',awning:[0x2c8799,0xd99448,0x5b9c78][Math.abs(Math.round(x))%3],windows:2});
+  const car=vehicle(k,0xa56c57);car.scale.set(1.75,1.35,1.55);car.position.set(-12,.06,9.75);root.add(car);return car;
 }
 function cozy(k,root,p){
   const car=urbanStreet(k,root);
-  // A permanent brick café shell with cutaway front, tiled dining wings and full bakery back wall.
-  k.box(root,15.0,.12,8.8,0,-.015,-.30,streetMaterial('paving',0xe4d9c7),false);
-  k.box(root,13.7,.13,4.9,0,.025,-2.4,streetMaterial('wood',0xf0dab8),false);
-  k.box(root,13.8,3.55,.26,0,1.83,-4.77,streetMaterial('brick'));
-  k.box(root,.25,3.55,4.7,-6.78,1.83,-2.45,streetMaterial('brick'));
-  k.box(root,.25,1.07,4.7,6.78,.60,-2.45,streetMaterial('brick'));
-  k.box(root,14.02,.22,.38,0,3.66,-4.77,C.deep);
-  // Side/front corner mullions silhouette, rear half roof and terracotta ridge.
-  for(const x of [-6.78,6.78])k.box(root,.25,3.64,.25,x,1.88,-.23,C.deep);
-  for(const x of [-5.7,0,5.7])k.box(root,.21,3.46,.23,x,1.85,-3.82,C.deep);
-  for(const x of [-4.6,-1.5,1.5,4.6])glazing(k,root,x,2.41,-4.59,2.55,1.45,0xe0ceac);
-  k.box(root,14.08,.18,1.30,0,3.78,-4.18,streetMaterial('roof'));
-  k.box(root,14.12,.17,.15,0,3.78,-3.54,C.deep);
-  board(root,k,'BREWRUSH','COZY CAFÉ & BAKERY',4.2,.76,0,3.75,-3.46,'#335d51');
-  for(const x of [-4,-1.3,1.3,4])pendant(k,root,x,2.63,-3.66);
-  coffeeCounter(k,root,p,'cozy_cafe');
-  // Permanent dining booths, pastry shelving and café menu boards.
-  for(const x of [-5.77,5.77]){
-    k.box(root,1.1,.44,1.35,x,.26,-2.9,streetMaterial('wood',0xb3896c));
-    k.box(root,1.12,.14,1.38,x,.54,-2.9,p.accent);
-    k.box(root,.13,.75,1.38,x+(x<0?-.5:.5),.84,-2.9,p.accent);
-    k.cyl(root,.07,.12,.53,x+(x<0?.77:-.77),.31,-2.9,C.deep,10);
-    k.box(root,.78,.08,.92,x+(x<0?.77:-.77),.60,-2.9,streetMaterial('wood',0xf4dfb7));
-  }
-  shelf(k,root,-5.35,-4.58,1.6);shelf(k,root,5.48,-4.58,1.5);
-  board(root,k,'DAILY BAKES','ESPRESSO · PASTRY',2.4,.58,-2.6,2.79,-4.57,'#394c43');
-  board(root,k,'HOUSE BLEND','FRESH EVERY DAY',2.4,.58,2.6,2.79,-4.57,'#394c43');
+  const exterior=buildCozyArchitecture(k,root);root.userData.cozyExterior=exterior;
   for(const [x,z] of [[-7.8,.3],[7.8,.3]]){const t=patioSet(k,x,z,0);root.add(t);}
   planter(root,k,-6.3,2.7,1.0,.5);planter(root,k,6.3,2.7,1,.5);
   return car;
@@ -297,6 +290,6 @@ export function buildDetailedLocation(id){
   const car=({cozy_cafe:cozy,airport_lounge:airport,rooftop_cafe:rooftop,beach_resort:beach})[id](k,root,p);
   const trolley=groupAt(root,5.55,.07,-3.75);attachCafeModel(trolley,'trolley',1.5,null,Math.PI/2);
   const {upgradeGroups,kioskMilestones}=upgrades(k,root,p,id);
-  batchStreetScenery(root,new Set([car,...kioskMilestones,...Object.values(upgradeGroups).flat()]));
+  batchStreetScenery(root,new Set([car,root.userData.cozyExterior,...kioskMilestones,...Object.values(upgradeGroups).flat()]));
   return {root,car,upgradeGroups,kioskMilestones};
 }

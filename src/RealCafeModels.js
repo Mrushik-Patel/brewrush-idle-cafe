@@ -4,7 +4,7 @@ import { GLTFLoader } from '../vendor/GLTFLoader.js';
 // CC0 locally bundled assets. One parsed source per model; instances share
 // immutable geometry/materials so furniture upgrades don't duplicate textures.
 const loader=new GLTFLoader(),cache=new Map();
-const names={bistro:'bistro-set.glb',trolley:'coffee-trolley.glb',facade:'apartment-detail.glb',lamp:'street-lamp.glb'};
+const names={bistro:'bistro-set.glb',trolley:'coffee-trolley.glb',facade:'apartment-detail.glb',lamp:'street-lamp.glb',cozyCake:'cozy-cake.glb',cozyShelf:'cozy-shelf.glb',cozyChair:'cozy-chair.glb',cozyTable:'cozy-table.glb'};
 function load(name){
   if(!cache.has(name)){
     const promise=loader.loadAsync(new URL('../assets/models/'+names[name],import.meta.url).href).then(({scene})=>{
@@ -12,7 +12,7 @@ function load(name){
         if(!o.isMesh)return;
         o.geometry.userData.sharedModel=true;
         o.castShadow=true;o.receiveShadow=true;
-        for(const m of Array.isArray(o.material)?o.material:[o.material])if(m){m.userData.sharedStreetAsset=true;if(name==='facade'&&m.name.includes('glass')){m.map=null;m.roughnessMap=null;m.metalnessMap=null;m.transparent=false;m.opacity=1;m.depthWrite=true;m.color.setHex(0x819a9e);m.roughness=.16;m.metalness=.61;m.envMapIntensity=1.55;m.emissive.setHex(0x34474e);m.emissiveIntensity=.11;}}
+        for(const m of Array.isArray(o.material)?o.material:[o.material])if(m){m.userData.sharedStreetAsset=true;if(name==='facade'&&m.name.includes('glass')){m.map=null;m.roughnessMap=null;m.metalnessMap=null;m.transparent=false;m.opacity=1;m.depthWrite=true;m.color.setHex(0x7cacc4);m.roughness=.16;m.metalness=.61;m.envMapIntensity=1.55;m.emissive.setHex(0x33536f);m.emissiveIntensity=.11;}}
       });
       return scene;
     }).catch(err=>{console.warn('BrewRush model unavailable',name,err.message);return null;});
@@ -131,6 +131,44 @@ export function attachHeightModel(parent,name,height,fallback){
     const model=source.clone(true);model.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(model);
     const scale=height/Math.max(.001,b.max.y-b.min.y);model.scale.multiplyScalar(scale);model.updateMatrixWorld(true);
     const fitted=new THREE.Box3().setFromObject(model),c=fitted.getCenter(new THREE.Vector3());
-    model.position.set(-c.x,-fitted.min.y,-c.z);parent.add(model);if(fallback)fallback.visible=false;parent.userData.modelReady=true;queueFacadeBatch(parent,model);
+    model.position.set(-c.x,-fitted.min.y,-c.z);parent.add(model);if(fallback)fallback.visible=false;parent.userData.modelReady=true;if(name==='lamp')queueFacadeBatch(parent,model);
+  });
+}
+
+
+// Individually fitted authored furniture, with seat coordinates measured from
+// chair mesh surface rather than inferred from a toy-block model.
+export function attachInteriorDining(parent){
+  parent.userData.modelMount=true;parent.userData.seatingReady=false;
+  parent.userData.seatBounds={minX:-.53,maxX:.53,minZ:-1.24,maxZ:1.24};
+  Promise.all([load('cozyTable'),load('cozyChair')]).then(([tableSource,chairSource])=>{
+    if(parent.userData.modelDisposed||!tableSource||!chairSource)return;
+    const fit=(source,w,h,d,rotation,x,z)=>{
+      const model=source.clone(true);model.rotation.y=rotation;model.updateMatrixWorld(true);
+      const original=new THREE.Box3().setFromObject(model),size=original.getSize(new THREE.Vector3());
+      // model-space scale before rotation; source chair and table are authored Y-up glTF
+      model.scale.set(w/size.x,h/size.y,d/size.z);model.updateMatrixWorld(true);
+      const b=new THREE.Box3().setFromObject(model),mid=b.getCenter(new THREE.Vector3());
+      model.position.set(x-mid.x,-b.min.y,z-mid.z);parent.add(model);return model;
+    };
+    fit(tableSource,.87,.75,.87,0,0,0);
+    const seats=[];
+    for(const sign of [-1,1]){
+      const model=fit(chairSource,.49,.94,.57,sign===1?Math.PI:0,0,sign*.86);
+      // Measure the seat surface via vertical rays across its central area.
+      // Ignore backrest/leg hits; median is insensitive to tufted creases.
+      parent.updateWorldMatrix(true,true);
+      const heights=[];
+      for(const dx of [-.09,0,.09])for(const dz of [-.09,0,.09]){
+        const origin=parent.localToWorld(new THREE.Vector3(dx,.73,sign*.86+dz));
+        const ray=new THREE.Raycaster(origin,new THREE.Vector3(0,-1,0),0,.41);
+        const hits=ray.intersectObject(model,true);
+        const hit=hits.map(h=>parent.worldToLocal(h.point.clone()).y).find(y=>y>=.36&&y<=.535);
+        if(hit!==undefined)heights.push(hit);
+      }
+      heights.sort((a,b)=>a-b);const y=heights.length?heights[Math.floor(heights.length/2)]:.46;
+      seats.push({x:0,y,z:sign*.86,heading:sign>0?Math.PI:0});
+    }
+    parent.userData.seatAnchors=seats;parent.userData.seatingReady=true;parent.userData.modelReady=true;
   });
 }
