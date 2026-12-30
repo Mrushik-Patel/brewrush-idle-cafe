@@ -9,3 +9,9 @@
 - Added 10 automated save/station/economy tests, verified the manual brew/serve/upgrade/reload browser flow and legacy fixture. Drawer content and order overlays no longer rebuild on every update; enlarged main landscape controls. No paid assets/services, Android rollout, store publication, or live ad/billing changes.
 
 - Owner refinement: premium cream/brass/teal buttons, more detailed procedural roof/plaster/brick/glass textures, physical seating/decor/storage upgrades, actual espresso kiosk expansion, temporary scaffolding and construction feedback, role-stable staff with rank badges. Used SimCity BuildIt as a broad development/progression reference only; no EA assets. Verified purchase/reload and extra compact-landscape browser capture.
+
+## 2026-12-30 — P1 realism pass
+
+- Replaced placeholder street surface textures with offline CC0 photographic albedo and normal maps, added an HDR daylight reflection probe, and improved glass/metal response and directional shadows.
+- Added a perspective management camera, extended the street and background architecture, detailed vehicles, trees, coffee equipment and storefronts. Reworked street characters to adult proportions with articulated limbs. Retained the original legacy location visuals and all gameplay/save IDs.
+- Batched non-interactive static scenery by materials/shadow flags; separate moving objects and upgrade groups remain intact. Native-device performance and photoreal asset/model quality remain review gates.

@@ -28,6 +28,9 @@ export class CameraController {
       80
     );
 
+    this.orthographicCamera=this.camera;
+    this.perspectiveCamera=new THREE.PerspectiveCamera(35,this.aspect,.4,100);
+
     this.isDragging = false;
     this.dragMoved = false;
     this.lastPointer = { x: 0, y: 0 };
@@ -43,6 +46,13 @@ export class CameraController {
     const h = this.baseFrustum / this.zoom;
     const w = h * this.aspect;
     const shift = this.panelOpen && this.aspect > 1.1 ? w * 0.11 : 0;
+    if(this.camera.isPerspectiveCamera){
+      this.camera.aspect=this.aspect;
+      this.camera.fov=THREE.MathUtils.radToDeg(2*Math.atan(h/(2*this.offset.length())));
+      if(this.panelOpen&&this.aspect>1.1){const fullWidth=1000*this.aspect;this.camera.setViewOffset(fullWidth,1000,fullWidth*.11,0,fullWidth,1000);}
+      else this.camera.clearViewOffset();
+      this.camera.updateProjectionMatrix();return;
+    }
     this.camera.left = -w / 2 + shift;
     this.camera.right = w / 2 + shift;
     this.camera.top = h / 2;
@@ -62,13 +72,14 @@ export class CameraController {
 
   resize(width, height) {
     this.aspect = Math.max(0.4, width / Math.max(1, height));
-    this.baseFrustum = this.streetLayout ? Math.max(11.0, 23.2 / this.aspect) : (this.aspect < 0.8 ? 13.6 : 9.4);
+    this.baseFrustum = this.streetLayout ? Math.max(11.8, 24.0 / this.aspect) : (this.aspect < 0.8 ? 13.6 : 9.4);
     this._applyFrustum();
   }
 
   setStreetLayout(active) {
     this.streetLayout = active;
-    this.offset.set(11.5, active ? 14.4 : 13, 12.5);
+    this.camera=active?this.perspectiveCamera:this.orthographicCamera;
+    if(active)this.offset.set(15.6,15.4,18.2);else this.offset.set(11.5,13,12.5);
     this.resize(this.domElement.clientWidth, this.domElement.clientHeight);
     this.reset();
     this.target.copy(this.desiredTarget);
@@ -89,7 +100,7 @@ export class CameraController {
   }
 
   reset() {
-    this.desiredTarget.set(0, this.streetLayout ? 0.85 : 0.5, this.streetLayout ? -0.55 : 0.2);
+    this.desiredTarget.set(0, this.streetLayout ? 1.0 : 0.5, this.streetLayout ? -0.55 : 0.2);
     this.zoom = 1.0;
     this._applyFrustum();
   }

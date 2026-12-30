@@ -1,5 +1,5 @@
 import { STATIONS } from './config.js';
-import { makeCartoonCharacter, animateCharacter, disposeCharacter } from './SceneManager.js';
+import { makeCartoonCharacter, makeRealisticCharacter, animateCharacter, disposeCharacter } from './SceneManager.js';
 
 const SHIRTS = [0xd97248, 0x5f8d65, 0xe9c46a, 0x457b9d, 0x9c5a6c, 0xf4a261, 0x2a9d8f];
 const SKINS = [0xf2c6a0, 0xdca57c, 0xb67d56, 0xf5d5bc];
@@ -37,7 +37,8 @@ export class CustomerManager {
     if (active >= maxQueue) return;
 
     const i = this.nextId++;
-    const mesh = makeCartoonCharacter({
+    const make = this.sceneMgr.isStreet ? makeRealisticCharacter : makeCartoonCharacter;
+    const mesh = make({
       shirt: SHIRTS[i % SHIRTS.length],
       skin: SKINS[i % SKINS.length],
       hair: HAIRS[i % HAIRS.length],
@@ -159,7 +160,7 @@ export class CustomerManager {
       if (c.state === 'queued' || c.state === 'waiting') {
         const pos = c.mesh.position.clone();
         // Hold interaction bubbles steady while characters bounce in place.
-        pos.y = 1.70;
+        pos.y = this.sceneMgr.isStreet ? 1.94 : 1.70;
         const screen = this.sceneMgr.projectToScreen(pos);
         if (screen.visible) {
           out.push({

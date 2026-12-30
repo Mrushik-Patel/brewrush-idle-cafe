@@ -3,6 +3,8 @@ import { STATIONS, GRAPHICS_PRESETS } from './config.js';
 import { CameraController } from './CameraController.js';
 import { buildLocationEnvironment, buildDetailedStationVisual } from './LocationBuilders.js';
 import { buildStreetCartScene, buildStreetStation } from './StreetCartScene.js';
+import { makeOutdoorReflection, loadPhotographicSky } from './StreetMaterials.js';
+import { makeStreetCharacter } from './StreetCharacter.js';
 
 function createTileTex(a, b, grid = 4) {
   const c = document.createElement('canvas');
@@ -227,11 +229,14 @@ export function disposeCharacter(mesh) {
   resources.forEach(r => r.dispose());
 }
 
+export function makeRealisticCharacter(options) { return makeStreetCharacter(options,makeTakeawayCup); }
+
 export function animateCharacter(mesh,phase,walking) {
   const swing = walking ? Math.sin(phase)*.46 : 0;
   const {legs,leftArm,rightArm} = mesh.userData;
   if (!legs) return;
   legs[0].rotation.x = swing; legs[1].rotation.x = -swing;
+  if(legs[0].userData.knee){legs[0].userData.knee.rotation.x=walking?Math.max(0,-swing)*.70:0;legs[1].userData.knee.rotation.x=walking?Math.max(0,swing)*.70:0;}
   leftArm.rotation.x = -swing; rightArm.rotation.x = swing;
 }
 
@@ -263,6 +268,12 @@ export class SceneManager {
     this.pointer = new THREE.Vector2();
 
     this._setupLights();
+    this.streetReflection=makeOutdoorReflection();
+    this.streetSky=loadPhotographicSky((probe,sky)=>{
+      if(this.streetReflection)this.streetReflection.dispose();
+      this.streetReflection=probe;this.streetSky=sky;
+      if(this.isStreet){this.scene.environment=probe;this.scene.background=sky;}
+    });
     const beforeEnvironment = new Set(this.scene.children);
     this._buildEnvironment();
     this.legacyEnvironment = new THREE.Group();
@@ -290,11 +301,11 @@ export class SceneManager {
     this.kioskMilestones = street.kioskMilestones;
     this.scene.add(this.streetEnvironment);
     this.ambientPedestrians = [
-      {mesh:makeCartoonCharacter({shirt:0xc77851,skin:0xb67d56,hair:0x3b2416}),x:-11.4,z:4.52,direction:1},
-      {mesh:makeCartoonCharacter({shirt:0x7f8cbd,skin:0xf2c6a0,hair:0x7f4f24}),x:8.6,z:2.84,direction:-1}
+      {mesh:makeRealisticCharacter({shirt:0xc77851,skin:0xb67d56,hair:0x3b2416}),x:-11.4,z:4.52,direction:1},
+      {mesh:makeRealisticCharacter({shirt:0x7f8cbd,skin:0xf2c6a0,hair:0x7f4f24}),x:8.6,z:2.84,direction:-1}
     ];
-    for (const walker of this.ambientPedestrians) { walker.mesh.scale.setScalar(.83); this.streetEnvironment.add(walker.mesh); }
-    this.ownerAvatar = makeCartoonCharacter({shirt:0xf6e9d4,apron:0x437b75,hat:true,skin:0xdca57c});
+    for (const walker of this.ambientPedestrians) { walker.mesh.scale.setScalar(.94); this.streetEnvironment.add(walker.mesh); }
+    this.ownerAvatar = makeRealisticCharacter({shirt:0xf6e9d4,apron:0x437b75,hat:true,skin:0xdca57c});
     this.ownerAvatar.position.set(-3.5,.20,-.46);
     this.streetEnvironment.add(this.ownerAvatar);
     this._buildVipInvestor();
@@ -309,6 +320,8 @@ export class SceneManager {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.dpr));
     this.renderer.shadowMap.enabled = preset.shadows;
     this.sunLight.castShadow = preset.shadows;
+    const mapSize=this.quality==='high'?2048:1024;
+    if(this.sunLight.shadow.mapSize.x!==mapSize){if(this.sunLight.shadow.map)this.sunLight.shadow.map.dispose();this.sunLight.shadow.map=null;this.sunLight.shadow.mapSize.set(mapSize,mapSize);}
     this.maxParticles = preset.maxParticles;
   }
 
@@ -820,14 +833,14 @@ export class SceneManager {
   }
 
   _buildVipInvestor() {
-    this.vipGroup = makeCartoonCharacter({
+    this.vipGroup = makeRealisticCharacter({
       shirt: 0x2d6a4f,
       apron: null,
       hat: true,
       hair: 0x1e1815,
       pants: 0x222024,
     });
-    this.vipGroup.scale.setScalar(1.12);
+    this.vipGroup.scale.setScalar(1.04);
     this.vipGroup.position.set(-4.2, 0.05, 4.3);
     this.vipGroup.visible = false;
     this.vipGroup.traverse((child) => {
@@ -845,8 +858,17 @@ export class SceneManager {
   applyLocation(loc) {
     const street = loc.id === 'street_cart';
     this.isStreet = street;
-    this.scene.background.setHex(street ? 0xe9e0cf : loc.skyColor);
-    this.scene.fog.color.setHex(street ? 0xe9e0cf : loc.skyColor);
+    this.scene.background=street&&this.streetSky?this.streetSky:new THREE.Color(street?0xabc5d6:loc.skyColor);
+    this.scene.environment=street?this.streetReflection:null;
+    this.scene.environmentIntensity=street?.46:1;
+    this.scene.backgroundIntensity=1;
+    this.scene.fog.color.setHex(street?0x9eb7c5:loc.skyColor);
+    this.scene.fog.near=street?35:22;this.scene.fog.far=street?80:52;
+    this.hemi.color.setHex(street?0xc4def1:0xfff9f0);this.hemi.groundColor.setHex(street?0x8d8174:0xa29c87);this.hemi.intensity=street?.28:1.03;
+    this.sunLight.color.setHex(street?0xffdfb7:0xfff2dc);this.sunLight.intensity=street?2.25:1.55;
+    this.sunLight.position.set(street?-10:12,street?16:18,street?11:12);
+    this.sunLight.shadow.normalBias=street?.013:0;
+    this.renderer.toneMappingExposure=street?.91:1.06;
     this.groundMat.color.setHex(loc.groundColor);
     if (this.awningMat.map) this.awningMat.map.dispose();
     this.awningMat.map = createAwningTex(loc.awningA, loc.awningB);

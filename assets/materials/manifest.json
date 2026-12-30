@@ -1,0 +1,263 @@
+[
+  {
+    "key": "brick",
+    "asset": "red_brick",
+    "title": "Red Brick",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "dimensions": [
+      1399.999976158142,
+      1399.999976158142
+    ],
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/red_brick",
+    "files": [
+      {
+        "kind": "albedo",
+        "filename": "brick-albedo.webp",
+        "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/red_brick/red_brick_diff_1k.jpg",
+        "sha256": "37bcfeffc11ed0201220bd7fbb6b64477f6f5de1939144e10b3e49be5925bc45",
+        "size": 77136,
+        "resolution": [
+          768,
+          768
+        ]
+      },
+      {
+        "kind": "normal",
+        "filename": "brick-normal.webp",
+        "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/red_brick/red_brick_nor_gl_1k.jpg",
+        "sha256": "013e8554dc8778eadf9825802b73253e1d0c63ae94559b8156aaa2993479a456",
+        "size": 116388,
+        "resolution": [
+          512,
+          512
+        ]
+      }
+    ]
+  },
+  {
+    "key": "asphalt",
+    "asset": "asphalt_track",
+    "title": "Asphalt Track",
+    "authors": {
+      "Dimitrios Savva": "All"
+    },
+    "dimensions": [
+      2000,
+      2000
+    ],
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/asphalt_track",
+    "files": [
+      {
+        "kind": "albedo",
+        "filename": "asphalt-albedo.webp",
+        "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_track/asphalt_track_diff_1k.jpg",
+        "sha256": "da6fd25f2c2e7ea872c83add0150071cbdef54b0f7658b09a80903db27d647d9",
+        "size": 120528,
+        "resolution": [
+          768,
+          768
+        ]
+      },
+      {
+        "kind": "normal",
+        "filename": "asphalt-normal.webp",
+        "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_track/asphalt_track_nor_gl_1k.jpg",
+        "sha256": "36cc113da324610250579dd487f562b487cdc8955087e2144dff4601253d4a90",
+        "size": 64766,
+        "resolution": [
+          512,
+          512
+        ]
+      }
+    ]
+  },
+  {
+    "key": "paving",
+    "asset": "concrete_pavement",
+    "title": "Concrete Pavement",
+    "authors": {
+      "Charlotte Baglioni": "All"
+    },
+    "dimensions": [
+      1800.0000715255737,
+      1800.0000715255737
+    ],
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/concrete_pavement",
+    "files": [
+      {
+        "kind": "albedo",
+        "filename": "paving-albedo.webp",
+        "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_pavement/concrete_pavement_diff_1k.jpg",
+        "sha256": "94698d0029e8d4daf5bd78fbe17893d24e1105d98fa756bbc4f50cad972861dd",
+        "size": 146500,
+        "resolution": [
+          768,
+          768
+        ]
+      },
+      {
+        "kind": "normal",
+        "filename": "paving-normal.webp",
+        "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_pavement/concrete_pavement_nor_gl_1k.jpg",
+        "sha256": "722efa00543ba369874b8cc0884cbccd5caddf7b509e4a7ce896cdf9d1b1767c",
+        "size": 113538,
+        "resolution": [
+          512,
+          512
+        ]
+      }
+    ]
+  },
+  {
+    "key": "wood",
+    "asset": "wood_planks",
+    "title": "Wood Planks",
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "dimensions": [
+      1499.999761581421,
+      1499.999761581421
+    ],
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/wood_planks",
+    "files": [
+      {
+        "kind": "albedo",
+        "filename": "wood-albedo.webp",
+        "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_planks/wood_planks_diff_1k.jpg",
+        "sha256": "e7f521c10a62f01521298ab2a1087820b44f6e8091b625b9ba8ba15526ada8b6",
+        "size": 48994,
+        "resolution": [
+          768,
+          768
+        ]
+      },
+      {
+        "kind": "normal",
+        "filename": "wood-normal.webp",
+        "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_planks/wood_planks_nor_gl_1k.jpg",
+        "sha256": "163f6a38a1041ee0db7a4343840f566688678954a2a89d421afad508711f05b9",
+        "size": 34406,
+        "resolution": [
+          512,
+          512
+        ]
+      }
+    ]
+  },
+  {
+    "key": "roof",
+    "asset": "clay_roof_tiles_03",
+    "title": "Clay Roof Tiles 03",
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "dimensions": [
+      2599.9999046325684,
+      2599.9999046325684
+    ],
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/clay_roof_tiles_03",
+    "files": [
+      {
+        "kind": "albedo",
+        "filename": "roof-albedo.webp",
+        "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_roof_tiles_03/clay_roof_tiles_03_diff_1k.jpg",
+        "sha256": "d96fd976aa357b8944c0c70f8be92ddaa94005be21480a0a3e504beed21dd391",
+        "size": 148410,
+        "resolution": [
+          768,
+          768
+        ]
+      },
+      {
+        "kind": "normal",
+        "filename": "roof-normal.webp",
+        "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_roof_tiles_03/clay_roof_tiles_03_nor_gl_1k.jpg",
+        "sha256": "9247460b605d0cc428e1433894b1c7e0ee5ac1f5bf543b9eeffd1fa14b6f32a5",
+        "size": 97180,
+        "resolution": [
+          512,
+          512
+        ]
+      }
+    ]
+  },
+  {
+    "key": "grass",
+    "asset": "aerial_grass_rock",
+    "title": "Aerial Grass Rock",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "dimensions": [
+      15000,
+      15000
+    ],
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/aerial_grass_rock",
+    "files": [
+      {
+        "kind": "albedo",
+        "filename": "grass-albedo.webp",
+        "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_grass_rock/aerial_grass_rock_diff_1k.jpg",
+        "sha256": "ead14a0e1edc1beb04b4a0a4b1ac8f9978c3cee07fbb7d4e1a446a37845fd32d",
+        "size": 150994,
+        "resolution": [
+          768,
+          768
+        ]
+      },
+      {
+        "kind": "normal",
+        "filename": "grass-normal.webp",
+        "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_grass_rock/aerial_grass_rock_nor_gl_1k.jpg",
+        "sha256": "72943730cec9ecbd5327fb7b5794dc38e069ca6b1c85c8036c1d42340272452e",
+        "size": 123106,
+        "resolution": [
+          512,
+          512
+        ]
+      }
+    ]
+  },
+  {
+    "key": "sky",
+    "asset": "rocky_ridge_puresky",
+    "title": "Rocky Ridge (Pure Sky)",
+    "authors": {
+      "Greg Zaal": "Original",
+      "Jarod Guest": "Sky edits"
+    },
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/rocky_ridge_puresky",
+    "files": [
+      {
+        "filename": "sky-background.webp",
+        "original_url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/rocky_ridge_puresky_1k.hdr",
+        "sha256": "28c9ba3acd644d66be51d61399e08242e5cb2d31c867b28c01cb74c7fb67229b",
+        "size": 7448,
+        "resolution": [
+          1024,
+          512
+        ]
+      },
+      {
+        "filename": "sky-probe.rgbe",
+        "original_url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/rocky_ridge_puresky_1k.hdr",
+        "sha256": "7066e626e86a17de27571e749c3e306fdd9d9e745d16becdfb5684634ea99be7",
+        "size": 131072,
+        "resolution": [
+          256,
+          128
+        ]
+      }
+    ]
+  }
+]
