@@ -21,7 +21,7 @@ def setup(b,seed,size):
  seed.update({'version':2,'gems':245,'tutorialDone':True,'settings':{'graphics':'low','music':False,'sfx':False},'lastSaveTs':int(time.time()*1000)})
  p.add_init_script('if(!localStorage.getItem("brewrush_idle_cafe_save"))localStorage.setItem("brewrush_idle_cafe_save",'+json.dumps(json.dumps(seed))+')')
  p.goto(origin,wait_until='domcontentloaded',timeout=120000)
- p.wait_for_function('window.__qaScene?.cityFabric&&__qaState().cafeFocus',timeout=120000)
+ p.wait_for_function('window.__qaScene?.cityFabric&&__qaState().cafeFocus&&document.getElementById("connection-screen").classList.contains("hidden")',timeout=120000)
  return ctx,p,errors
 def world(p):
  p.locator('#btn-city-overview').click()
@@ -44,7 +44,7 @@ with sync_playwright() as pw:
  ctxb,p,be=setup(b,{'cash':77,'totalServed':20,'locationIndex':0,'highestLocationIndex':0,'stations':{'espresso':3},'staff':{'barista':0},'upgrades':{'seating':0}},{'width':844,'height':360})
  world(p)
  row=p.locator('[data-world-city="'+ida+'"]');row.wait_for(timeout=60000);assert 'Shared café layout' in row.inner_text()
- shot(p,'02-real-directory')
+ row.get_by_role('button',name='Save friend').click();p.locator('#world-friends').click();row.wait_for();assert 'Remove friend' in row.inner_text();shot(p,'02-real-directory')
  # Actual player visit reads the remote snapshot, not local state.
  before=p.evaluate('''()=>({cash:__qaState().cash,gems:__qaState().gems,location:__qaState().locationIndex,stations:JSON.stringify(__qaState().stations)})''')
  row.get_by_role('button',name='Visit café').click()

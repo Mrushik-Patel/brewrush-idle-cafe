@@ -22,6 +22,8 @@ import { EmpireManager } from './EmpireManager.js';
 import {highestOpenedLocation,ownsCafe,canManageCafe,switchCafe,getSavedCafePassiveRate} from './BusinessPortfolio.js';
 import {CITY_SITES,citySiteState} from './CityEstate.js';
 import {placeCityLabels} from './CityNavigation.js';
+import {BRANCHES,activeBranch,branchState,branchRequirement,startBranch,finishBranch,switchBranch,normalizeFitout,fitoutDuration,startFitout,finishFitout} from './CafeBranches.js';
+import {WorldClient} from './WorldClient.js';
 import {WorldDirectory} from './WorldDirectory.js';
 import {cityPreviewState} from './WorldSnapshot.js';
 import {normalizeLogistics,createShipment,receiveShipment,shipmentRequirement,shipmentProgress,STOCK_CAPACITY} from './Logistics.js';
@@ -41,6 +43,7 @@ const notifications = new NotificationService();
 const analytics = new AnalyticsService();
 
 let state = activateCafeFocus(saveMgr.load());
+const onlineClient=new WorldClient();let connected=false,checkingConnection=false,firstConnection=true;
 empireMgr.ensure(state);
 audio.configure(state.settings);
 let activeEmpireTab = 'properties';
@@ -120,6 +123,7 @@ document.getElementById('btn-ad-cancel').addEventListener('click', () => {
 
 // 3D Managers
 const sceneMgr = new SceneManager(document.getElementById('canvas-wrap'), (hit) => {
+  if(!connected)return;
   audio.unlock();
   if(sceneMgr.districtKind==='visit')return;
   if(hit.type==='city-site'&&state.cafeFocus)return;
@@ -136,7 +140,7 @@ const sceneMgr = new SceneManager(document.getElementById('canvas-wrap'), (hit) 
 sceneMgr.setQuality(state.settings.graphics);
 sceneMgr.setVipVisible(false);
 sceneMgr.setLighting(state.settings.lighting);
-sceneMgr.applyLocation(economy.getLocation(state));
+sceneMgr.applyLocation({...economy.getLocation(state),branchId:activeBranch(state).id,branchName:activeBranch(state).name});
 sceneMgr.syncCityEstate(state);
 sceneMgr.syncCafeConstruction(normalizeCafeBuild(state).job);
 
@@ -315,6 +319,7 @@ function renderHud() {
   const locIcon = document.getElementById('hud-loc-icon');
   if (locIcon.dataset.location !== loc.id) { locIcon.dataset.location = loc.id; locIcon.innerHTML = locationIcon(loc.visualId||loc.id); }
   document.getElementById('hud-loc-name').textContent = loc.name;
+  document.getElementById('hud-branch-label').textContent=activeBranch(state).name;
   document.getElementById('btn-city-overview').classList.toggle('hidden',!!sceneMgr.districtScene&&sceneMgr.districtKind!=='city');
   document.getElementById('cozy-lighting-setting').classList.toggle('hidden',cafeTier(state)===0);
   renderCafeBuildHud();
@@ -346,13 +351,35 @@ function sheetSignature() {
     return [lvl,bulk.count,bulk.cost,canAfford(bulk.cost),economy.getStationLimit(state),economy.getStationCapMessage(state),economy.getStationUnlockRequirement(st,state),economy.getStationPrice(st,state),economy.getStationPrepTime(st,state)];
   });
   if (activeTab === 'staff') data = STAFF_DEFS.map(d=>[state.staff[d.id]||0,canAfford(economy.getStaffCost(d,state.staff[d.id]||0)),economy.getStaffRequirement(d,state.staff[d.id]||0,state)]);
-  if (activeTab === 'upgrades') data = UPGRADE_DEFS.map(d=>[state.upgrades[d.id]||0,canAfford(economy.getUpgradeCost(d,state.upgrades[d.id]||0)),economy.getUpgradeRequirement(d,state.upgrades[d.id]||0,state)]);
-  if (activeTab === 'build') {const j=normalizeCafeBuild(state).job;data=[cafeTier(state),j?.target,j?Math.ceil(buildTimeLeft(j)/1000):null,...CAFE_TIERS.map((p,i)=>cafeBuildRequirement(state,i))];}
+  if (activeTab === 'upgrades') data = UPGRADE_DEFS.map(d=>[state.upgrades[d.id]||0,canAfford(economy.getUpgradeCost(d,state.upgrades[d.id]||0)),economy.getUpgradeRequirement(d,state.upgrades[d.id]||0,state),normalizeFitout(state)[d.id]?Math.ceil(buildTimeLeft(normalizeFitout(state)[d.id])/1000):null]);
+  if (activeTab === 'build') {const j=normalizeCafeBuild(state).job;data=[cafeTier(state),j?.target,j?Math.ceil(buildTimeLeft(j)/1000):null,...CAFE_TIERS.map((p,i)=>cafeBuildRequirement(state,i)),branchState(state).active,branchState(state).job?Math.ceil(buildTimeLeft(branchState(state).job)/1000):null,...BRANCHES.map(b=>[!!branchState(state).owned[b.id],branchRequirement(state,b.id)])];}
   if (activeTab === 'cities') data = [state.locationIndex,highestOpenedLocation(state),...LOCATIONS.map((loc,idx)=>[canAfford(loc.unlockCost),economy.getCityRequirement(state,idx),canManageCafe(state,idx)])];
   if (activeTab === 'shop') data = [state.gems,state.noAds];
   return JSON.stringify([activeTab,bulkMode,data]);
 }
 
+function renderBranches(wrap){
+ const n=branchState(state),section=document.createElement('section');section.className='branch-section';
+ const h=document.createElement('h3');h.textContent='My café branches';section.append(h);
+ for(const b of BRANCHES){
+  const row=document.createElement('div');row.className='row-card branch-row';row.dataset.branch=b.id;
+  const details=document.createElement('div');details.className='row-info';const title=document.createElement('h4');title.textContent=b.name;const p=document.createElement('p');const button=document.createElement('button');button.className='btn btn-sage';
+  if(n.owned[b.id]){p.textContent=CAFE_TIERS[n.owned[b.id].locationIndex].name+' · '+(n.active===b.id?'Currently managing':'Owned');button.textContent=n.active===b.id?'ACTIVE':'Manage';button.disabled=n.active===b.id;button.onclick=()=>manageBranch(b.id);}
+  else if(n.job?.id===b.id){p.textContent='Building · '+formatDuration(buildTimeLeft(n.job)/1000)+' left';button.textContent='Building';button.disabled=true;}
+  else{const req=branchRequirement(state,b.id);p.textContent='$'+formatMoney(b.cost)+' · '+formatDuration(b.duration/1000)+(req?' · '+req:' · Ready');button.textContent='Build branch';button.className='btn btn-amber';button.disabled=!!req;button.onclick=()=>{if(!connected)return;const next=startBranch(state,b.id);if(!next||!saveMgr.save(next))return;state=next;lastSheetSignature=null;renderAll();showToast('Branch construction started');};}
+  details.append(title,p);row.append(details,button);section.append(row);
+ }wrap.append(section);
+}
+function manageBranch(id){
+ if(!connected)return;const next=switchBranch(state,id);if(!next||!saveMgr.save(next))return;
+ state=next;customerMgr.clear();stationMgr.resetRuntime();sceneMgr.applyLocation({...economy.getLocation(state),branchId:id,branchName:activeBranch(state).name});stationMgr.syncWithState(state);staffMgr.syncWithState(state);sceneMgr.syncUpgrades(state.upgrades);sceneMgr.syncCafeConstruction(normalizeCafeBuild(state).job);lastSheetSignature=null;renderAll();showToast('Managing '+activeBranch(state).name);
+}
+function tickBranchWorks(now){
+ const branch=finishBranch(state,now);
+ if(branch&&saveMgr.save(branch)){state=branch;lastSheetSignature=null;showToast('New café branch is ready!');}
+ const fitted=finishFitout(state,now);
+ if(fitted&&saveMgr.save(fitted)){const before=state.upgrades;state=fitted;stationMgr.syncWithState(state);for(const d of UPGRADE_DEFS)if(before[d.id]!==state.upgrades[d.id])sceneMgr.syncUpgrades(state.upgrades,d.id);lastSheetSignature=null;showToast('Café installation completed!');}
+}
 function renderCafeBuildPanel(wrap){
  const current=cafeTier(state),job=normalizeCafeBuild(state).job;
  const info=document.createElement('div');info.className='cafe-build-intro';
@@ -371,6 +398,7 @@ function renderCafeBuildPanel(wrap){
   }else{const req=cafeBuildRequirement(state,i);meta.textContent='$'+formatMoney(plan.cost)+' · '+formatDuration(plan.duration/1000)+(req?' · '+req:' · Ready to construct');button.textContent='Build';button.disabled=!!req;button.onclick=()=>beginCafeDevelopment(i);}
   if(!details.firstChild)details.append(title,description,meta);card.append(details,button);wrap.append(card);
  }
+ renderBranches(wrap);
 }
 function beginCafeDevelopment(target){
  const next=startCafeBuild(state,target,Date.now());if(!next){showToast(cafeBuildRequirement(state,target)||'Construction unavailable');return;}
@@ -382,13 +410,18 @@ function tickCafeDevelopment(now){
  if(now<cafeBuildRetry||sceneMgr.districtKind==='visit')return;
  const next=finishCafeBuild(state,now);if(!next)return;
  if(!saveMgr.save(next)){cafeBuildRetry=now+1000;return;}
- state=next;customerMgr.clear();stationMgr.resetRuntime();sceneMgr.applyLocation(economy.getLocation(state));
+ state=next;customerMgr.clear();stationMgr.resetRuntime();sceneMgr.applyLocation({...economy.getLocation(state),branchId:activeBranch(state).id,branchName:activeBranch(state).name});
  stationMgr.syncWithState(state);staffMgr.syncWithState(state);sceneMgr.syncUpgrades(state.upgrades);sceneMgr.syncCafeConstruction(null);
  audio.playUnlock();showToast(CAFE_TIERS[cafeTier(state)].name+' construction complete!');lastSheetSignature=null;renderAll();
 }
 function renderCafeBuildHud(){
  const job=normalizeCafeBuild(state).job,bar=document.getElementById('cafe-build-hud');
- bar.classList.toggle('hidden',!job||activeTab==='build'||sceneMgr.districtKind==='visit');if(!job)return;
+ const branch=branchState(state).job,fit=Object.entries(normalizeFitout(state))[0];
+ const active=job||branch||fit?.[1];
+ bar.classList.toggle('hidden',!active||activeTab==='build'||sceneMgr.districtKind==='visit');if(!active)return;
+ if(!job){document.getElementById('cafe-build-hud-name').textContent=branch?'Building '+BRANCHES.find(b=>b.id===branch.id).name:'Installing '+UPGRADE_DEFS.find(d=>d.id===fit[0]).name;
+ document.getElementById('cafe-build-hud-time').textContent=formatDuration(buildTimeLeft(active)/1000)+' left';
+ document.getElementById('cafe-build-hud-fill').style.width=(100*(1-buildTimeLeft(active)/(active.endAt-active.startAt)))+'%';return;}
  document.getElementById('cafe-build-hud-name').textContent='Building '+CAFE_TIERS[job.target].name;
  document.getElementById('cafe-build-hud-time').textContent=formatDuration(buildTimeLeft(job)/1000)+' left';
  document.getElementById('cafe-build-hud-fill').style.width=Math.max(0,Math.min(100,(1-buildTimeLeft(job)/CAFE_TIERS[job.target].duration)*100))+'%';
@@ -402,9 +435,9 @@ function renderSheetContent() {
   lastSheetSignature = signature;
 
   bulkEl.classList.toggle('hidden', activeTab !== 'stations');
-  document.getElementById('sheet-title').textContent = activeTab==='build'?'Develop café':activeTab.charAt(0).toUpperCase() + activeTab.slice(1);
+  document.getElementById('sheet-title').textContent = activeTab==='build'?'Develop cafés':activeTab.charAt(0).toUpperCase() + activeTab.slice(1);
   const buildNext=(state.locationIndex===1?[2,5,10,18,25,40,45,50,55,60]:[2,5,10,18,25,40,60,85]).find(n=>n>(state.stations.espresso||0));
-  document.getElementById('sheet-subtitle').textContent = ({stations:buildNext?'Next construction: Espresso Lv '+buildNext:'Fully developed equipment',staff:'Build your café team',upgrades:'Improve your café',cities:'Your café network · build & manage',build:'One café · gradual development',shop:'Optional rewards & boosts'})[activeTab] || '';
+  document.getElementById('sheet-subtitle').textContent = ({stations:buildNext?'Next construction: Espresso Lv '+buildNext:'Fully developed equipment',staff:'Build your café team',upgrades:'Improve your café',cities:'Your café network · build & manage',build:'My café network · gradual development',shop:'Optional rewards & boosts'})[activeTab] || '';
   const previousScroll=wrap.scrollTop;wrap.innerHTML = '';
 
   if (activeTab === 'stations') {
@@ -469,7 +502,7 @@ function renderSheetContent() {
             <p>${def.role}${requirement?' · '+requirement:''}</p>
           </div>
         </div>
-        <button class="btn btn-sage"  ${!isMax && !requirement && state.cash >= cost ? '' : 'disabled'}>
+        <button class="btn btn-sage" ${!isMax && !requirement && state.cash >= cost ? '' : 'disabled'}>
           ${isMax ? 'MAX' : requirement?'Locked':`$${formatMoney(cost)}`}
         </button>
       `;
@@ -494,6 +527,7 @@ function renderSheetContent() {
       const isMax = lvl >= def.maxLevel;
       const cost = economy.getUpgradeCost(def, lvl);
       const requirement=economy.getUpgradeRequirement(def,lvl,state);
+      const job=normalizeFitout(state)[def.id];
       const card = document.createElement('div');
       card.className = 'row-card';
       card.innerHTML = `
@@ -501,23 +535,17 @@ function renderSheetContent() {
           <div class="row-icon">${uiIcon(def.id)}</div>
           <div class="row-info">
             <h4>${def.name} (${lvl}/${def.maxLevel})</h4>
-            <p>${def.desc}${sceneMgr.usesDetailedWorld ? (def.id==='seating'?' · Builds patio furniture':def.id==='decor'?' · Adds landscaping':def.id==='beans'?' · Stock shelf upgrades':' · Boiler equipment upgrades') : ''}${requirement?' · '+requirement:''}</p>
+            <p>${def.desc}${sceneMgr.usesDetailedWorld ? (def.id==='seating'?' · Builds patio furniture':def.id==='decor'?' · Adds landscaping':def.id==='beans'?' · Stock shelf upgrades':' · Boiler equipment upgrades') : ''}${requirement?' · '+requirement:''}${job?' · Installing, '+formatDuration(buildTimeLeft(job)/1000)+' left':isMax?'':' · '+formatDuration(fitoutDuration(def.id,lvl)/1000)+' installation'}</p>
           </div>
         </div>
-        <button class="btn btn-sage" ${!isMax && !requirement && state.cash >= cost ? '' : 'disabled'}>
-          ${isMax ? 'MAX' : requirement?'Locked':`$${formatMoney(cost)}`}
+        <button class="btn btn-sage" ${!job && !isMax && !requirement && state.cash >= cost ? '' : 'disabled'}>
+          ${job?'Installing':isMax ? 'MAX' : requirement?'Locked':`$${formatMoney(cost)}`}
         </button>
       `;
       card.querySelector('button').onclick = () => {
-        if (isMax || economy.getUpgradeRequirement(def,lvl,state) || state.cash < cost) return;
-        state.cash -= cost;
-        state.upgrades[def.id] = lvl + 1;
-        audio.playUpgrade();
-        stationMgr.syncWithState(state);
-        sceneMgr.syncUpgrades(state.upgrades,def.id);
-        showToast(`${def.name} · Level ${lvl+1} completed!`);
-        saveMgr.save(state);
-        renderAll();
+        const next=startFitout(state,def,economy);
+        if(!connected||!next||!saveMgr.save(next))return;
+        state=next;audio.playUpgrade();showToast(def.name+' installation started');lastSheetSignature=null;renderAll();
       };
       wrap.appendChild(card);
     });
@@ -603,7 +631,7 @@ function renderCityDirectory(){
   directory.classList.toggle('world-mode',cityDirectoryTab==='world');
   directory.classList.toggle('contract-mode',cityDirectoryTab==='contracts');
   if(cityDirectoryTab==='world'){
-    document.getElementById('city-directory-summary').textContent='Visit real player cafés';
+    document.getElementById('city-directory-summary').textContent='Players, saved friends and demo cafés';
     document.querySelectorAll('[data-city-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.cityTab==='world');b.setAttribute('aria-pressed',String(b.dataset.cityTab==='world'));});
     const list=document.getElementById('city-directory-list');
     if(worldDirectory.container!==list){cityDirectorySignature='world';worldDirectory.mount(list);}
@@ -710,13 +738,13 @@ function syncCityLabels(now){
 }
 
 function openWorldVisit({city,snapshot}){
- const preview=cityPreviewState(snapshot);
+ const preview=cityPreviewState(snapshot);if(city.demo)preview.demoStyle=city.style;
  closeCitySite();closeManagementDrawer();
  sceneMgr.enterCafeVisit(preview);
  document.body.classList.remove('city-map-view');document.body.classList.add('district-view','world-visit');
- document.getElementById('district-name').textContent=city.name+' · Visiting';
+ document.getElementById('district-name').textContent=city.name+(city.demo?' · Demo visit':' · Visiting');
  document.getElementById('btn-return-cafe').textContent='Return home';document.getElementById('district-bar').classList.remove('hidden');
- const overview=document.getElementById('world-visit-summary');overview.textContent=CAFE_TIERS[preview.locationIndex].name+' · Espresso Lv '+(preview.stations.espresso||1)+' · Read-only visit';overview.classList.remove('hidden');
+ const overview=document.getElementById('world-visit-summary');overview.textContent=CAFE_TIERS[preview.locationIndex].name+' · Espresso Lv '+(preview.stations.espresso||1)+(city.demo?' · Demo · Read-only':' · Read-only visit');overview.classList.remove('hidden');
  document.getElementById('world-visit-sites').classList.add('hidden');renderAll();
 }
 function inspectVisitSite(id){
@@ -1083,7 +1111,7 @@ document.querySelectorAll('.nav-btn').forEach((btn) => {
   });
 });
 
-document.getElementById('cafe-build-hud').onclick=()=>document.querySelector('[data-tab=build]').click();
+document.getElementById('cafe-build-hud').onclick=()=>document.querySelector(normalizeCafeBuild(state).job||branchState(state).job?'[data-tab=build]':'[data-tab=upgrades]').click();
 document.getElementById('sheet-close').addEventListener('click', () => {
   activeTab = null;
   lastSheetSignature = null;
@@ -1118,6 +1146,11 @@ if(document.fullscreenEnabled && document.documentElement.requestFullscreen){
   });
 }
 
+document.getElementById('btn-my-cafes').addEventListener('click',()=>{
+ if(!connected)return;
+ if(activeTab!=='build')document.querySelector('[data-tab="build"]').click();
+ document.querySelector('.branch-section')?.scrollIntoView({block:'start'});
+});
 document.getElementById('btn-city-overview').addEventListener('click', () => {
   audio.playClick();if(cityDirectoryOpen)closeCityDirectory();else openCityDirectory('world');
 });
@@ -1266,16 +1299,16 @@ document.querySelectorAll('[data-lighting]').forEach(b=>{
 });
 document.getElementById('btn-reset-save').addEventListener('click', () => {
   if (!window.confirm('Reset all café progress on this device? This cannot be undone.')) return;
-  state = activateCafeFocus(saveMgr.reset());deliveryFollow=false;deliveryHidden=false;
+  state = activateCafeFocus(saveMgr.reset());saveMgr.save(state);deliveryFollow=false;deliveryHidden=false;
   closeCitySite();closeCityDirectory();
   sceneMgr.setLighting(state.settings.lighting);
   customerMgr.clear();
   stationMgr.resetRuntime();
   if(sceneMgr.districtScene)returnToCafe();
-  sceneMgr.applyLocation(economy.getLocation(state));
+  sceneMgr.applyLocation({...economy.getLocation(state),branchId:activeBranch(state).id,branchName:activeBranch(state).name});
   stationMgr.syncWithState(state);
   staffMgr.syncWithState(state);
-  sceneMgr.syncUpgrades(state.upgrades);
+  sceneMgr.syncUpgrades(state.upgrades);sceneMgr.syncCafeConstruction(null);
   document.getElementById('modal-settings').classList.add('hidden');
   showToast('Progress reset');
   renderAll();
@@ -1290,7 +1323,7 @@ let lastSave = 0;
 
 function loop(now) {
   requestAnimationFrame(loop);
-  if (document.hidden) {
+  if (document.hidden||!connected) {
     lastTs = now;
     return;
   }
@@ -1308,6 +1341,7 @@ function loop(now) {
 
   customerMgr.update(dt, state, economy.getMaxQueue(state), speedMult, stationMgr);
   staffMgr.update(dt, state, speedMult);
+  if(sceneMgr.districtKind!=='visit')tickBranchWorks(Date.now());
   tickCafeDevelopment(Date.now());
   sceneMgr.update(dt);
   syncOverlays();syncCityLabels(now);
@@ -1524,10 +1558,24 @@ document.addEventListener('visibilitychange', () => {
     notifications.scheduleForBackground(state.settings);
   } else {
     notifications.cancelAll();
-    checkOffline();
+    refreshConnection();
   }
 });
-
-renderAll();
-checkOffline();
+const connectionScreen=document.getElementById('connection-screen');
+function setConnected(value){
+ const was=connected;connected=value;
+ connectionScreen.classList.toggle('hidden',value);
+ for(const child of document.body.children)if(child!==connectionScreen&&child.tagName!=='SCRIPT')child.inert=!value;
+ if(value&&!was){if(firstConnection){firstConnection=false;checkOffline();}tickBranchWorks(Date.now());tickCafeDevelopment(Date.now());renderAll();}
+ if(!value&&was){document.getElementById('connection-description').textContent='Connection lost. Gameplay is paused until the BrewRush server is reachable.';if(adCancelFn&&!document.getElementById('modal-ad').classList.contains('hidden'))adCancelFn();saveMgr.save(state);}
+}
+async function refreshConnection(){
+ if(checkingConnection)return;checkingConnection=true;if(!connected)document.getElementById('connection-description').textContent='Checking the game server…';
+ try{await onlineClient.health();setConnected(true);}
+ catch{setConnected(false);document.getElementById('connection-description').textContent='Cannot reach the BrewRush server. Reconnect and try again. Your progress is safe.'}
+ finally{checkingConnection=false;}
+}
+document.getElementById('connection-retry').onclick=refreshConnection;
+window.addEventListener('offline',()=>setConnected(false));window.addEventListener('online',refreshConnection);
+renderAll();setConnected(false);refreshConnection();setInterval(refreshConnection,10000);
 requestAnimationFrame(loop);

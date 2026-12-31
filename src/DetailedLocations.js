@@ -172,9 +172,9 @@ function urbanStreet(k,root,focusTier=1){
   ])if(!(focusTier>=2&&name==='BOOKS & CO'))cozyNeighbor(k,root,{x,z,w,d,floors,style,name,accent});
   const car=vehicle(k,0xa56c57);car.scale.set(1.75,1.35,1.55);car.position.set(-12,.06,9.75);root.add(car);return car;
 }
-function cozy(k,root,p,focusTier=1){
+function cozy(k,root,p,focusTier=1,branchName=null){
   const car=urbanStreet(k,root,focusTier);
-  const exterior=buildCozyArchitecture(k,root);root.userData.cozyExterior=exterior;
+  const exterior=buildCozyArchitecture(k,root,branchName);root.userData.cozyExterior=exterior;
   for(const [x,z] of [[-7.8,.3],[7.8,.3]]){const t=patioSet(k,x,z,0);root.add(t);}
   planter(root,k,-6.3,2.7,1.0,.5);planter(root,k,6.3,2.7,1,.5);
   return car;
@@ -377,10 +377,10 @@ function upgrades(k,root,p,id){
   }
   return {upgradeGroups,kioskMilestones};
 }
-export function buildDetailedLocation(id,focusTier=1){
+export function buildDetailedLocation(id,focusTier=1,branchName=null){
   const p=profiles[id];if(!p)throw new Error('Unknown detailed location: '+id);
   const k=kit(),root=new THREE.Group();root.name='location_'+id;
-  const car=({cozy_cafe:cozy,airport_lounge:airport,rooftop_cafe:rooftop,beach_resort:beach})[id](k,root,p,focusTier);
+  const car=({cozy_cafe:cozy,airport_lounge:airport,rooftop_cafe:rooftop,beach_resort:beach})[id](k,root,p,focusTier,branchName);
   const trolley=groupAt(root,5.55,.07,-3.75);attachCafeModel(trolley,'trolley',1.5,null,Math.PI/2);
   const {upgradeGroups,kioskMilestones}=upgrades(k,root,p,id);
   const development=id==='cozy_cafe'?addCafeGrowth(root,focusTier):null;

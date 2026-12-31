@@ -1,3 +1,4 @@
+import {DEMO_CAFES} from '../src/DemoCafes.js';
 import {validateCitySnapshot,citySummary} from '../src/WorldSnapshot.js';
 const PREFIX='/api/world', MAX_BYTES=8192, RETENTION=90*86400000, MIN_UPDATE=3000;
 const publicId=/^[0-9a-f]{32}$/;
@@ -28,6 +29,11 @@ export async function handleWorldRequest(request,store,{origins=[],now=Date.now(
   try{
     if(rateLimit&&request.method!=='OPTIONS'&&!await rateLimit(request))throw error(429,'World service is busy. Try again shortly.');
     if(url.pathname===PREFIX+'/health'&&request.method==='GET')return reply(200,{ok:true,version:1});
+    if(url.pathname===PREFIX+'/demos'&&request.method==='GET')return reply(200,{demos:DEMO_CAFES.map(({id,name,style,snapshot})=>({id,name,style,tier:snapshot.cafe.tier}))});
+    if(url.pathname.startsWith(PREFIX+'/demos/')&&request.method==='GET'){
+      const demo=DEMO_CAFES.find(d=>d.id===url.pathname.split('/').at(-1));if(!demo)throw error(404,'Demo café not found.');
+      return reply(200,{city:{id:demo.id,name:demo.name,demo:true,style:demo.style},snapshot:validateCitySnapshot(demo.snapshot)});
+    }
     if(url.pathname===PREFIX+'/cities'&&request.method==='GET'){
       const cursor=url.searchParams.get('cursor');let before=Number.MAX_SAFE_INTEGER,afterId='~';
       if(cursor){const match=/^(\d{1,16}):([0-9a-f]{32})$/.exec(cursor);if(!match||!Number.isSafeInteger(+match[1]))throw error(400,'Invalid cursor.');before=+match[1];afterId=match[2];}

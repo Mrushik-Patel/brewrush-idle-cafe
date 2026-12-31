@@ -47,7 +47,7 @@
       <div class="pill cafe-pill">
         <span id="hud-loc-icon"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#cart"></use></svg></span>
         <div class="pill-col">
-          <span class="resource-label">BrewRush · Café</span>
+          <span class="resource-label" id="hud-branch-label">Original Café</span>
           <span class="pill-main" id="hud-loc-name">Street Cart</span>
           <div class="mini-bar"><div class="mini-bar-fill" id="hud-xp-fill"></div></div>
         </div>
@@ -57,7 +57,8 @@
 
     <div class="hud-group">
       <button id="btn-empire" class="btn btn-cream empire-button hidden" title="Open Empire View"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#empire"></use></svg><span>Empire</span></button>
-      <button id="btn-city-overview" class="btn btn-cream city-directory-button hidden" title="Visit player cafés" aria-label="Visit cafés"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#cafe"></use></svg><span>Visit cafés</span></button>
+      <button id="btn-my-cafes" class="btn btn-cream city-directory-button" title="My cafés" aria-label="My cafés"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#cafe"></use></svg><span>My cafés</span></button>
+      <button id="btn-city-overview" class="btn btn-cream city-directory-button hidden" title="Visit player cafés" aria-label="Visit cafés"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#cafe"></use></svg><span>Friends</span></button>
       <button id="btn-cam-reset" class="circle-btn" title="Reset Camera" aria-label="Reset Camera"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#camera"></use></svg></button>
       <button id="btn-fullscreen" class="circle-btn hidden" aria-label="Full screen" title="Full screen" aria-pressed="false"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#fullscreen"></use></svg></button>
       <button id="btn-settings" class="circle-btn" title="Settings" aria-label="Settings"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#gear"></use></svg></button>
@@ -65,7 +66,7 @@
   </header>
 
   <aside id="city-directory" class="city-directory hidden" aria-label="Player café directory">
-    <div class="directory-header"><div><span class="site-kicker">BREWRUSH COMMUNITY</span><h2>Visit cafés</h2><p id="city-directory-summary">Real player cafés</p></div><button id="city-directory-close" class="circle-btn sm-btn" aria-label="Close My City">×</button></div>
+    <div class="directory-header"><div><span class="site-kicker">BREWRUSH COMMUNITY</span><h2>Friends & cafés</h2><p id="city-directory-summary">Real player cafés</p></div><button id="city-directory-close" class="circle-btn sm-btn" aria-label="Close My City">×</button></div>
     <div id="city-next-cafe" class="city-next-cafe"></div>
     <div class="city-directory-tabs hidden" role="group" aria-label="Filter city sites">
       <button data-city-tab="cafes" class="active">Cafés</button><button data-city-tab="factories">Factories</button><button data-city-tab="properties">Property</button><button data-city-tab="contracts">Contracts</button><button data-city-tab="world">World</button>
@@ -243,6 +244,7 @@
   <!-- Toast -->
   <div id="toast" class="toast hidden" role="status"></div>
 
+  <section id="connection-screen" role="dialog" aria-modal="true"><div class="connection-card"><span class="connection-kicker">BREWRUSH · ONLINE</span><h2>Connect to BrewRush</h2><p id="connection-description">Checking the game server…</p><button class="btn btn-amber" id="connection-retry">Retry connection</button></div></section>
   <script type="module" src="./src/GameManager.js"></script>
 </body>
 </html>

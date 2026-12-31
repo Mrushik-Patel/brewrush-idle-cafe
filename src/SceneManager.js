@@ -1086,11 +1086,11 @@ export class SceneManager {
     scene.environment=this.urbanProbe||this.streetReflection;scene.environmentIntensity=.65;scene.fog=new THREE.Fog(0xa7bcc8,35,105);
     scene.add(new THREE.HemisphereLight(0xd1eaff,0xa7a59b,.82));
     const sun=new THREE.DirectionalLight(0xfff3df,2.2);sun.position.set(-10,16,11);sun.castShadow=this.quality!=='low';sun.shadow.mapSize.set(1024,1024);sun.shadow.normalBias=.015;scene.add(sun,sun.target);
-    const tier=preview.locationIndex||0,next=tier?buildDetailedLocation('cozy_cafe',tier):buildStreetCartScene();
+    const tier=preview.locationIndex||0,style=preview.demoStyle|| (tier?'cozy_cafe':'street_cart'),next=style==='street_cart'?buildStreetCartScene():buildDetailedLocation(style,tier);
     const root=next.root;root.add(buildCityFabric({cozy:tier>0,decorative:true}));scene.add(root);
     for(const st of STATIONS){
       const lvl=preview.stations?.[st.id]||0;if(!lvl)continue;
-      const {group,hitBox}=buildStreetStation(st,makeTakeawayCup);finishDetailedStation(group,tier?'cozy_cafe':'street_cart');
+      const {group,hitBox}=buildStreetStation(st,makeTakeawayCup);finishDetailedStation(group,style);
       hitBox.removeFromParent();hitBox.geometry?.dispose();
       group.userData.lockPad.visible=false;group.userData.readyCup.visible=false;group.userData.tier2.visible=lvl>=10;group.userData.crown.visible=lvl>=25;root.add(group);
     }
@@ -1140,7 +1140,7 @@ export class SceneManager {
 
   applyLocation(loc) {
     this.exitDistrict(false);
-    const visualId=loc.visualId||loc.id,focused=Number.isInteger(loc.focusTier),key=visualId+':'+(focused?loc.focusTier:'legacy');
+    const visualId=loc.visualId||loc.id,focused=Number.isInteger(loc.focusTier),key=visualId+':'+(focused?loc.focusTier:'legacy')+':'+(loc.branchId||'home');
     const street=visualId==='street_cart';
     this.isStreet=street;
     this.usesDetailedWorld=true;
@@ -1158,7 +1158,7 @@ export class SceneManager {
         this.scene.remove(this.locationGroup);
         this.disposeWorld(this.locationGroup);
       }
-      const next=street?buildStreetCartScene():buildDetailedLocation(visualId,focused?loc.focusTier:1);
+      const next=street?buildStreetCartScene():buildDetailedLocation(visualId,focused?loc.focusTier:1,loc.branchId!=='home'?loc.branchName:null);
       this.locationGroup=next.root;
       this.cityEstateRoot=null;this.cityEstateMap=null;
       this.cityFabric=(focused||street||visualId==='cozy_cafe')?buildCityFabric({cozy:!street,decorative:focused}):null;

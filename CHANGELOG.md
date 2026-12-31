@@ -94,3 +94,9 @@
 - Capped café order prices, modest venue multipliers and demand; bounded offline and daily cash; retired empire passive multipliers, investor reward spawn and obsolete missions. The new fresh-player model estimates $9.7K gross / $3.1K balance after 25 continuous minutes; old large balances are not confiscated.
 - World publishes a single optional visual café (schema 2) and visits render the actual detailed café in a read-only separate scene. Legacy shared city snapshots remain parseable but only the selected café is visited. No public cash, asset portfolio, chat, or public deployment.
 - 52 Node tests plus focused build and independent-player browser checks; physically rendered screenshots, short landscape UI and old save compatibility. Actual Android hardware validation remains pending. See CAFE_FIRST_DIRECTION.md.
+
+## V10.1 — café branches, fitting timers and Friends
+- Added two independently managed café branches with 8h/24h construction, shared wallet, preserved original café and separately saved staff/stations/upgrades.
+- Added persistent 2–30 minute fitting jobs to café upgrades; benefits/physical installation complete exactly once.
+- Added My cafés shortcut, branch ownership nameboards, Friends code list, and three honest read-only 3D demo cafés.
+- Added mandatory game-server reachability check, disconnect pause/retry, and preserved timed construction across closure.

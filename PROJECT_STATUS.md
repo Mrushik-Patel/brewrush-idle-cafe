@@ -136,3 +136,6 @@ QA: 46 automated Node tests (five new), real browser contract and two-stage cons
 
 ## V10 owner pivot — one growing café, city backdrop retained
 See CAFE_FIRST_DIRECTION.md, which supersedes empire-building product goals. V9.2 preserved as archive/v9.2-empire at 49f961f. For active play, the decorative city and camera are still present, but no simulated other businesses, investors, factories, municipal plot UI, or related passive earnings. Existing save data, cash and gems are retained. New build timers are absolute local deadlines and not ad/pay gated. Migration takes highest purchased venue and strongest acquired staff, equipment and café upgrades; no reset of purchases. The same active café expands, with stage-specific geometry/seat anchors and café-only social visits. Existing legacy code and old tests for the archived mechanics are retained for backup; use the new browser_cafe_focus.py and browser_cafe_visits.py for active V10.
+
+### V10.1 development
+Café-only branch system with separate records, timed furnishings, Friends/demos and online gate running against the existing local/LAN server. No public hosting, account synchronization or Play release yet.

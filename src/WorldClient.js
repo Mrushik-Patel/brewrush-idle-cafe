@@ -32,6 +32,11 @@ export class WorldClient {
     }catch(e){if(e.name==='AbortError'||e instanceof TypeError)throw Error('World server unavailable. Check your connection.');throw e;}
     finally{clearTimeout(timer);}
   }
+  async health(){const r=await this.request('/health');if(r.ok!==true||r.version!==1)throw Error('Server unavailable.');return true;}
+  async demos(){const r=await this.request('/demos');if(!Array.isArray(r.demos)||r.demos.length>8)throw Error('Demo directory unavailable.');return r.demos.filter(d=>['sunrise','terrace','sky'].includes(d.id));}
+  async demo(id){if(!['sunrise','terrace','sky'].includes(id))throw Error('Unknown demo.');const r=await this.request('/demos/'+id);if(r.city?.id!==id||r.city.demo!==true||!['street_cart','cozy_cafe','rooftop_cafe'].includes(r.city.style))throw Error('Invalid demo.');return {city:r.city,snapshot:validateCitySnapshot(r.snapshot)};}
+  friends(){try{return JSON.parse(this.storage.getItem(this.key+':friends')||'[]').filter(validCityId).slice(0,30);}catch{return [];}}
+  toggleFriend(id){if(!validCityId(id))return;const friends=this.friends();this.storage.setItem(this.key+':friends',JSON.stringify(friends.includes(id)?friends.filter(x=>x!==id):[...friends,id].slice(-30)));}
   async list(cursor=null){
     const result=await this.request('/cities'+(cursor?'?cursor='+encodeURIComponent(cursor):''));
     if(!Array.isArray(result.cities)||result.cities.length>20)throw Error('Invalid city directory.');

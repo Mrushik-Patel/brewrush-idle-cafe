@@ -82,7 +82,7 @@ function bar(k,g){
   contact(k,g,0,.70,10.2,1.55,.205);
 }
 
-export function buildCozyArchitecture(k,root){
+export function buildCozyArchitecture(k,root,branchName=null){
   const structure=group(root,'cozy_architecture');
   const outside=group(root,'cozy_exterior');outside.userData.cutawayExterior=true;outside.visible=false;
   const stone=streetMaterial('marble',0xffffff),brick=streetMaterial('plaster',0xf5f7f0),wood=streetMaterial('marble',0xe9f4f3),steel=k.mat(0x89918e,.42,.65);
@@ -145,7 +145,7 @@ export function buildCozyArchitecture(k,root){
     k.cyl(structure,.13,.21,.13,x,2.67,-2.20,k.mat(0x665c42,.31,.67),24);
     const bulb=new THREE.Mesh(new THREE.SphereGeometry(.065,16,10),new THREE.MeshStandardMaterial({color:0xffe9ba,emissive:0xffd199,emissiveIntensity:1.2,roughness:.45}));bulb.position.set(x,2.58,-2.2);structure.add(bulb);warm.push(bulb.material);
   }
-  board(structure,k,'BREWRUSH CAFÉ','COFFEE  ·  BAKERY',4.8,.60,0,3.36,-5.68,'#146b8b');
+  board(structure,k,branchName?.toUpperCase()||'BREWRUSH CAFÉ','COFFEE  ·  BAKERY',4.8,.60,0,3.36,-5.68,'#146b8b');
   board(structure,k,'FRESH BAKES','ESPRESSO   ·   BREAD   ·   CAKE',2.65,.58,-2.9,2.62,-5.66,'#216981');
   board(structure,k,'TODAY’S COFFEE','FILTER   ·   LATTE   ·   MATCHA',2.65,.58,2.9,2.62,-5.66,'#216981');
   // Indoor dining wings use actual CC0 leather chairs and wooden tables.
@@ -167,7 +167,7 @@ export function buildCozyArchitecture(k,root){
   for(const x of [-5.95,-3.45,3.45,5.95])framedGlass(k,outside,x,1.72,1.26,2.32,2.54,0);
   for(const x of [-1.17,1.17]){const door=framedGlass(k,outside,x,1.53,1.26,1.04,2.20,0);k.box(door,.035,.33,.10,x<0?.35:-.35,-.05,.12,C.brass);}
   k.box(outside,15.3,.32,.42,0,3.36,1.22,brick);
-  board(outside,k,'BREWRUSH CAFÉ','COFFEE & BAKERY',5.5,.56,0,3.23,1.48,'#155f7c');
+  board(outside,k,branchName?.toUpperCase()||'BREWRUSH CAFÉ','COFFEE & BAKERY',5.5,.56,0,3.23,1.48,'#155f7c');
   // Roof with parapet and drainage, not a painted plane.
   k.box(outside,15.3,.23,7.35,0,3.72,-2.37,stone);
   k.box(outside,15.04,.035,7.12,0,3.857,-2.37,k.mat(0x59788b,.82),false);
