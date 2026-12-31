@@ -30,7 +30,7 @@ with sync_playwright() as pw:
  # screenshot captured after opening directory; keep CI run repeatable
  if not os.path.exists(os.path.join(out,'01-city-directory.png')):shot(p,'01-city-directory')
  p.locator('[data-city-tab=world]').click()
- assert 'Real online player cities are not available yet' in p.locator('#city-directory-list').inner_text()
+ p.wait_for_function('document.getElementById("world-status")?.textContent.includes("unavailable")||document.getElementById("world-status")?.textContent.includes("offline")||document.getElementById("world-status")?.textContent.includes("Real player snapshots")',timeout=15000)
  p.locator('[data-city-tab=factories]').click()
  p.locator('[data-city-site=fac_plantation]').get_by_role('button',name='Locate').click()
  p.wait_for_function('document.getElementById("city-site-name").textContent==="Coffee Plantation"',timeout=20000)

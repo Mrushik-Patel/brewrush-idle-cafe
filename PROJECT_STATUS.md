@@ -4,7 +4,7 @@
 
 ## Baseline checkpoint (P0)
 
-The repository started at `bcf491b28efff0965c3527bdbc738fb92fca5b16` (Initial commit: BrewRush Idle Cafe 3D V1–V7). The original commit, legacy files and `_backup` have been preserved. `index.html` loads `src/GameManager.js`; root-level `game.js`, `scene3d.js`, `config.js` and `audio.js` are legacy, not the active entry point. Project is static ES modules, vendored Three.js r170; **no package.json or native Android/Capacitor project exists in this checkout**. Run from the repository with `python -m http.server 8302` and open `http://localhost:8302` in landscape. Opening bare `file://` is not supported by module imports.
+The repository started at `bcf491b28efff0965c3527bdbc738fb92fca5b16` (Initial commit: BrewRush Idle Cafe 3D V1–V7). The original commit, legacy files and `_backup` have been preserved. `index.html` loads `src/GameManager.js`; root-level `game.js`, `scene3d.js`, `config.js` and `audio.js` are legacy, not the active entry point. Project is static ES modules, vendored Three.js r170; **no package.json or native Android/Capacitor project exists in this checkout**. Run from the repository with `node server/dev.mjs` on port 8303 (World enabled) or `python -m http.server 8303` (solo only). Keep the original address/profile/port for existing saves. Opening bare `file://` is not supported by module imports.
 
 ### Verified audit, before changes
 
@@ -120,3 +120,6 @@ Player-to-player city browsing needs authenticated opt-in profiles, a canonical 
 My City combines the café portfolio, factories and land into an ownership directory. Current café, owned branches and production sites show names and ownership above their city models, with optional future plots. Locate and inspector actions remain linked to the actual saved assets. Next café shows exact remaining service progress. Real online visits are transparently unavailable until a verified backend exists. Existing progression and gem usage are unchanged.
 
 Walkers follow venue-specific sidewalk/floor elevations; their visible shoe samples from the posed skeleton are grounded rather than using a floating root bob. The navigation planner also uses planter, bench, tree, lamp, counter and seating bounds. Changes do not alter revenue or seat allocation; native Android physical profiling remains pending.
+
+### V9.0 — real player city sharing
+World directory uses real anonymous opt-in snapshots over the network, not synthetic players. A separate read-only visual scene displays published cafés, factories and properties. Local gameplay/save remains isolated. The Node/SQLite LAN server runs on the existing port 8303; Cloudflare Worker/D1 code, migration and setup are prepared but not publicly deployed. See WORLD_VISITS.md for privacy, limits, tests and deployment gate.

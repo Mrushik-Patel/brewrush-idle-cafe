@@ -1,0 +1,21 @@
+name = "brewrush-world"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = true
+[vars]
+ALLOWED_ORIGINS = "https://YOUR-APP-ORIGIN"
+[[d1_databases]]
+binding = "DB"
+database_name = "brewrush-world"
+database_id = "REPLACE_WITH_CREATED_D1_ID"
+migrations_dir = "migrations"
+[triggers]
+crons = ["0 3 * * *"]
+
+# Choose a unique numeric namespace ID in your account before deploying.
+[[ratelimits]]
+name = "WORLD_LIMITER"
+namespace_id = "REPLACE_WITH_UNUSED_NUMERIC_NAMESPACE"
+  [ratelimits.simple]
+  limit = 100
+  period = 60

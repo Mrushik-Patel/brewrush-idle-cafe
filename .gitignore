@@ -1,0 +1,3 @@
+.world-local/
+server/.wrangler/
+server/wrangler.local.toml

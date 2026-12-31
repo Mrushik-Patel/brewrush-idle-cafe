@@ -1017,6 +1017,50 @@ export class SceneManager {
     this.syncCityEstate(state,builtId);return true;
   }
 
+  // Visitors render a separate, disposable municipal scene. Never replace the
+  // local city estate, location group, customer simulation or saved state.
+  enterWorldVisit(preview){
+    this.exitDistrict(false);
+    const scene=new THREE.Scene();scene.background=this.streetSky||new THREE.Color(0xb8d6e8);
+    scene.environment=this.urbanProbe||this.streetReflection;scene.environmentIntensity=.65;
+    scene.fog=new THREE.Fog(0xa7bcc8,48,130);
+    const hemi=new THREE.HemisphereLight(0xd1eaff,0xa7a59b,.82);scene.add(hemi);
+    const sun=new THREE.DirectionalLight(0xfff3df,2.2);sun.position.set(-10,16,11);
+    sun.castShadow=this.quality!=='low';sun.shadow.mapSize.set(1024,1024);
+    Object.assign(sun.shadow.camera,{left:-25,right:25,top:25,bottom:-25});sun.shadow.normalBias=.015;scene.add(sun,sun.target);
+    const root=buildCityFabric({cozy:true,overview:true});
+    const estate=new THREE.Group();estate.name='visitor_city_estate';root.add(estate);
+    this.visitEstateMap=new Map();
+    for(const site of CITY_SITES){
+      const status=citySiteState(preview,site);
+      // Static depiction of the snapshot; never create interactive station
+      // hit targets or start a second simulation for the foreign businesses.
+      if(site.kind==='cafes'){status.active=false;status.manageable=status.owned;}
+      const lot=makeCitySite(site,status);estate.add(lot);
+      lot.updateWorldMatrix(true,true);lot.userData.labelTop=new THREE.Box3().setFromObject(lot).max.y+.40;
+      this.visitEstateMap.set(site.id,lot);
+    }
+    scene.add(root);this.districtScene=scene;this.districtRoot=root;this.districtSun=sun;this.districtKind='visit';
+    this.cameraCtrl.setStreetLayout(true,true);
+    const last=LOCATIONS[preview.highestLocationIndex]?.id;
+    this.focusVisitSite('cafe_'+last);
+    // Snap the initial visit target, avoiding the long pan across the map.
+    this.cameraCtrl.target.copy(this.cameraCtrl.desiredTarget);this.cameraCtrl._updateCameraPos();
+  }
+  focusVisitSite(id){
+    const lot=this.visitEstateMap?.get(id);if(this.districtKind!=='visit'||!lot||!lot.userData.siteStatus.owned)return false;
+    this.cameraCtrl.focusOn({x:lot.position.x,y:Math.max(3.7,lot.userData.labelTop+1.8),z:lot.position.z},.65);
+    return true;
+  }
+  getVisitMarkerProjections(selected=null){
+    if(this.districtKind!=='visit')return [];
+    return [...(this.visitEstateMap?.values()||[])].filter(lot=>lot.userData.siteStatus.owned).map(lot=>{
+      const site=lot.userData.citySite,s=lot.userData.siteStatus;
+      const caption=site.kind==='cafes'?'PLAYER CAFE':site.kind==='factories'?'FACTORY · LV '+s.level:'PLAYER PROPERTY';
+      return {...this.projectToScreen(new THREE.Vector3(site.x,lot.userData.labelTop,site.z)),id:'visit_'+site.id,kind:site.kind,owned:true,name:site.entry.name,caption,priority:selected===site.id?120:80};
+    });
+  }
+
   enterDistrict(kind,state,builtId=null){
     this.exitDistrict(false);
     const district=new THREE.Scene();district.background=this.streetSky||new THREE.Color(0xa7bcc8);
@@ -1033,10 +1077,11 @@ export class SceneManager {
   }
   exitDistrict(resetCamera=true){
     if(!this.districtScene)return;
-    const wasCity=this.districtKind==='city';
+    const wasCity=this.districtKind==='city',wasVisit=this.districtKind==='visit';
     this.disposeWorld(this.districtRoot);
     if(this.districtSun?.shadow.map)this.districtSun.shadow.map.dispose();
     this.districtScene=null;this.districtRoot=null;this.districtSun=null;this.districtKind=null;this.districtBuild=null;
+    if(wasVisit)this.visitEstateMap=null;
     if(wasCity){this.cityFabric=null;this.cityEstateRoot=null;this.cityEstateMap=null;for(const [g,a] of this.constructionAnimations)if(g.userData.modelDisposed)this.constructionAnimations.delete(g);}
     if(resetCamera)this.cameraCtrl.setStreetLayout(true,!!this.cityFabric);
   }
@@ -1308,10 +1353,11 @@ export class SceneManager {
     this.clock += dt;
     this.cameraCtrl.update(dt);
     if(!this.districtScene)this._updateCozyLighting(dt);
-    if(this.cityFabric){
-      tickCityFabric(this.cityFabric,dt,this.cameraCtrl);
+    const shownCity=this.districtKind==='visit'?this.districtRoot:this.cityFabric;
+    if(shownCity){
+      tickCityFabric(shownCity,dt,this.cameraCtrl);
       const t=this.cameraCtrl.target;
-      const citySun=this.districtKind==='city'?this.districtSun:this.sunLight;
+      const citySun=['city','visit'].includes(this.districtKind)?this.districtSun:this.sunLight;
       citySun.target.position.set(t.x,0,t.z);
       citySun.position.set(t.x-10,16,t.z+11);
       const radius=THREE.MathUtils.clamp(12/this.cameraCtrl.zoom,12,33);

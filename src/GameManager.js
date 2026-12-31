@@ -22,6 +22,8 @@ import { EmpireManager } from './EmpireManager.js';
 import {highestOpenedLocation,ownsCafe,canManageCafe,switchCafe,getSavedCafePassiveRate} from './BusinessPortfolio.js';
 import {CITY_SITES,citySiteState} from './CityEstate.js';
 import {placeCityLabels} from './CityNavigation.js';
+import {WorldDirectory} from './WorldDirectory.js';
+import {cityPreviewState} from './WorldSnapshot.js';
 import { NotificationService } from './NotificationService.js';
 import { AnalyticsService } from './AnalyticsService.js';
 import { uiIcon, stationIcon, locationIcon, staffIcon, propertyIcon } from './UiIcons.js';
@@ -41,6 +43,8 @@ let activeEmpireTab = 'properties';
 let selectedCitySite=null;
 let cityDirectoryOpen=false,cityDirectoryTab='cafes',showFutureCityLots=false,cityDirectorySignature='';
 const cityLabelEls=new Map();let lastCityLabelAt=-Infinity;
+let selectedVisitSite=null;
+const worldDirectory=new WorldDirectory({getState:()=>state,onVisit:openWorldVisit});
 
 let activeTab = null;
 let lastSheetSignature = null;
@@ -112,6 +116,7 @@ document.getElementById('btn-ad-cancel').addEventListener('click', () => {
 // 3D Managers
 const sceneMgr = new SceneManager(document.getElementById('canvas-wrap'), (hit) => {
   audio.unlock();
+  if(sceneMgr.districtKind==='visit')return;
   if(hit.type==='city-site'){selectCitySite(hit.id);return;}
   if (hit.type === 'vip') {
     onVipClicked();
@@ -516,6 +521,7 @@ function renderSheetContent() {
 }
 
 function closeCityDirectory(){
+  worldDirectory.unmount();
   cityDirectoryOpen=false;
   document.getElementById('city-directory').classList.add('hidden');
   document.getElementById('btn-city-overview').setAttribute('aria-expanded','false');
@@ -539,6 +545,16 @@ function returnFromCityDirectory(){
 }
 function renderCityDirectory(){
   if(!cityDirectoryOpen)return;
+  const directory=document.getElementById('city-directory');
+  directory.classList.toggle('world-mode',cityDirectoryTab==='world');
+  if(cityDirectoryTab==='world'){
+    document.getElementById('city-directory-summary').textContent='Visit real shared cities';
+    document.querySelectorAll('[data-city-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.cityTab==='world');b.setAttribute('aria-pressed',String(b.dataset.cityTab==='world'));});
+    const list=document.getElementById('city-directory-list');
+    if(worldDirectory.container!==list){cityDirectorySignature='world';worldDirectory.mount(list);}
+    return;
+  }
+  if(worldDirectory.container)worldDirectory.unmount();
   const highest=highestOpenedLocation(state),owned=[highest+1,empireMgr.ensure(state).ownedProperties.length,Object.values(empireMgr.ensure(state).facilities).filter(n=>n>0).length];
   const summary=document.getElementById('city-directory-summary');
   summary.textContent=owned[0]+' cafés · '+owned[2]+' factories · '+owned[1]+' properties';
@@ -563,11 +579,6 @@ function renderCityDirectory(){
   if(sig===cityDirectorySignature)return;
   cityDirectorySignature=sig;
   const list=document.getElementById('city-directory-list'),scroll=list.scrollTop;list.replaceChildren();
-  if(cityDirectoryTab==='world'){
-    const div=document.createElement('div');div.className='dir-world';
-    div.innerHTML='<h3>Visit other players</h3><p>Real online player cities are not available yet. Your own city is saved on this device. World visits will require a verified multiplayer service; no simulated players or fake rankings.</p>';
-    list.appendChild(div);return;
-  }
   for(const site of sites){
     const s=citySiteState(state,site),row=document.createElement('div');row.className='city-directory-row'+(s.owned?' owned':'');row.dataset.citySite=site.id;
     let status='',action='',disabled=false,run=null;
@@ -605,11 +616,12 @@ document.getElementById('city-show-future').onchange=e=>{showFutureCityLots=e.ta
 function syncCityLabels(now){
   if(now-lastCityLabelAt<65)return;lastCityLabelAt=now;
   const layer=document.getElementById('city-label-layer');
-  if(!sceneMgr.cityFabric||document.querySelector('.modal:not(.hidden)')||activeTab){layer.classList.add('hidden');return;}
+  const visiting=sceneMgr.districtKind==='visit';
+  if((!sceneMgr.cityFabric&&!visiting)||document.querySelector('.modal:not(.hidden)')||activeTab){layer.classList.add('hidden');return;}
   layer.classList.remove('hidden');
-  const markers=sceneMgr.getCityMarkerProjections(state,{future:showFutureCityLots,selected:selectedCitySite});
+  const markers=visiting?sceneMgr.getVisitMarkerProjections(selectedVisitSite):sceneMgr.getCityMarkerProjections(state,{future:showFutureCityLots,selected:selectedCitySite});
   const excluded=[];
-  for(const id of ['objective-banner','district-bar','city-directory','city-site-card']){
+  for(const id of ['objective-banner','district-bar','city-directory','city-site-card','world-site-card','world-visit-summary','world-visit-sites']){
     const el=document.getElementById(id);if(el&&!el.classList.contains('hidden')&&el.getClientRects().length)excluded.push(el.getBoundingClientRect());
   }
   const hud=document.getElementById('hud-top').getBoundingClientRect();
@@ -621,8 +633,8 @@ function syncCityLabels(now){
   for(const m of accepted){
     visible.add(m.id);let el=cityLabelEls.get(m.id);
     if(!el){el=document.createElement('button');el.type='button';el.className='city-map-label';el.dataset.markerId=m.id;el.append(document.createElement('small'),document.createElement('strong'));
-      el.onclick=()=>m.id==='active_cafe_board'?returnFromCityDirectory():selectCitySite(m.id);layer.appendChild(el);cityLabelEls.set(m.id,el);}
-    el.classList.remove('hidden');el.dataset.kind=m.kind;el.classList.toggle('future',!m.owned);el.classList.toggle('selected',m.id===selectedCitySite);
+      el.onclick=()=>m.id.startsWith('visit_')?inspectVisitSite(m.id.slice(6)):m.id==='active_cafe_board'?returnFromCityDirectory():selectCitySite(m.id);layer.appendChild(el);cityLabelEls.set(m.id,el);}
+    el.classList.remove('hidden');el.dataset.kind=m.kind;el.classList.toggle('future',!m.owned);el.classList.toggle('selected',m.id===selectedCitySite||m.id==='visit_'+selectedVisitSite);
     if(el.firstChild.textContent!==m.caption)el.firstChild.textContent=m.caption;
     if(el.lastChild.textContent!==m.name)el.lastChild.textContent=m.name;
     el.setAttribute('aria-label',m.caption+' '+m.name);
@@ -631,6 +643,36 @@ function syncCityLabels(now){
   for(const [id,el] of cityLabelEls.entries())el.classList.toggle('hidden',!visible.has(id));
 }
 
+function openWorldVisit({city,snapshot}){
+  const preview=cityPreviewState(snapshot);
+  closeCitySite();closeManagementDrawer();
+  sceneMgr.enterWorldVisit(preview);selectedVisitSite=null;
+  document.body.classList.remove('city-map-view');
+  document.body.classList.add('district-view','world-visit');
+  document.getElementById('district-name').textContent=city.name+' · Visiting';
+  document.getElementById('btn-return-cafe').textContent='Return home';
+  document.getElementById('district-bar').classList.remove('hidden');
+  const overview=document.getElementById('world-visit-summary');
+  overview.textContent=city.cafes+' cafés · '+city.factories+' factories · '+city.properties+' properties · Read-only snapshot';
+  overview.classList.remove('hidden');
+  document.getElementById('world-visit-sites').replaceChildren();
+  for(const lot of sceneMgr.visitEstateMap.values()){
+    const site=lot.userData.citySite;if(!lot.userData.siteStatus.owned)continue;
+    const b=document.createElement('button');b.className='btn btn-cream';b.textContent=site.entry.name;b.onclick=()=>inspectVisitSite(site.id);
+    document.getElementById('world-visit-sites').append(b);
+  }
+  document.getElementById('world-visit-sites').classList.remove('hidden');
+  renderAll();
+}
+function inspectVisitSite(id){
+  const lot=sceneMgr.visitEstateMap?.get(id);if(!sceneMgr.focusVisitSite(id)||!lot)return;
+  selectedVisitSite=id;const site=lot.userData.citySite,status=lot.userData.siteStatus;
+  document.getElementById('world-site-title').textContent=site.entry.name;
+  document.getElementById('world-site-detail').textContent=site.kind==='cafes'?'Espresso Lv '+status.level+' · '+status.staff+' staff':site.kind==='factories'?'Factory level '+status.level:'Owned real estate';
+  document.getElementById('world-site-card').classList.remove('hidden');
+}
+function closeVisitSite(){selectedVisitSite=null;document.getElementById('world-site-card').classList.add('hidden');}
+document.getElementById('world-site-close').onclick=closeVisitSite;
 function closeCitySite(){
   selectedCitySite=null;document.getElementById('city-site-card').classList.add('hidden');
 }
@@ -1074,7 +1116,7 @@ function loop(now) {
   sceneMgr.update(dt);
   syncOverlays();syncCityLabels(now);
 
-  if (!vipActive) {
+  if (!vipActive&&sceneMgr.districtKind!=='visit') {
     vipTimer -= dt;
     if (vipTimer <= 0 && Date.now()>=(state.vipRewardAvailableAt||0)) {
       vipActive = true;
@@ -1107,7 +1149,11 @@ function openEmpireDistrict(kind,builtId=null){
   document.getElementById('district-bar').classList.remove('hidden');
 }
 function returnToCafe(){
-  closeCitySite();closeCityDirectory();sceneMgr.exitDistrict();
+  closeCitySite();closeCityDirectory();closeVisitSite();sceneMgr.exitDistrict();
+  document.body.classList.remove('world-visit');
+  document.getElementById('world-visit-summary').classList.add('hidden');
+  document.getElementById('world-visit-sites').classList.add('hidden');
+  document.getElementById('btn-return-cafe').textContent='Return to Café';
   document.body.classList.remove('district-view','city-map-view');
   document.getElementById('district-bar').classList.add('hidden');
   renderAll();

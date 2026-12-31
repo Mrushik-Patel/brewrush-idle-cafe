@@ -335,3 +335,28 @@ button:focus-visible {outline:2px solid #d4b877;outline-offset:2px;}
 .city-map-label::after{left:calc(var(--arrow-x,50%) - 5px)}
 .city-map-label.below-anchor::after{bottom:auto;top:-6px;border-right:0;border-bottom:0;border-left:1px solid #96ddeb;border-top:1px solid #96ddeb;background:#246d8c}
 .city-map-label.future.below-anchor::after{background:#f4f7ea;border-color:#b6ae80}
+
+/* Real, opt-in city sharing. No simulation controls are present in visitor mode. */
+.city-directory.world-mode .city-next-cafe,.city-directory.world-mode .city-lot-toggle{display:none}
+.world-intro,.world-share{flex:none;background:#f3fbfd;border:1px solid #b2d7e4;border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:5px}
+.world-share{background:#e9f7f3;border-color:#a6cfc6}
+.world-intro h3,.world-share h3,.world-city-row h3{font-size:.85rem;margin:0;color:#184764}
+.world-intro p,.world-share p,.world-city-row p,.world-status,.world-empty{font-size:.70rem;line-height:1.3;margin:0;color:#355a69}
+.world-status,.world-empty{padding:6px;background:#eef6fa;border-radius:6px}
+.world-actions,.world-code{display:flex;gap:5px;align-items:center}
+.world-actions .btn{flex:1}
+.world-input{min-width:0;flex:1;width:100%;padding:7px;border:1px solid #87bfcf;border-radius:6px;background:white;color:#153e51;font:inherit;font-size:.67rem}
+.world-city-row small{font-size:.58rem;color:#4f7486}
+.world-visit #hud-top,.world-visit #city-directory,.world-visit #city-site-card,.world-visit #toast{display:none!important}
+.world-visit #district-bar{top:max(10px,env(safe-area-inset-top));background:linear-gradient(#206c91,#123e59);border-color:#92d7ea}
+.world-visit-summary{position:fixed;z-index:24;left:50%;top:65px;transform:translateX(-50%);font-size:.72rem;color:#e7f4fb;font-weight:700;padding:7px 12px;border-radius:8px;background:#123d56e8;white-space:nowrap}
+.world-visit-sites{position:fixed;z-index:23;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:7px;max-width:94vw;overflow-x:auto;padding:6px;border-radius:10px;background:#123d56df;overscroll-behavior:contain}
+.world-visit-sites button{white-space:nowrap;min-height:36px;font-size:.72rem}
+.world-visit #world-site-card{top:93px;max-height:calc(100dvh - 150px);overflow:auto}
+@media(max-height:430px){.world-intro,.world-share{padding:5px;gap:3px}.world-intro p,.world-share p,.world-city-row p,.world-status,.world-empty{font-size:.62rem}.world-intro .btn,.world-share .btn,.world-city-row .btn{min-height:26px;padding:4px}.world-visit-summary{top:48px;font-size:.62rem;padding:5px 8px}.world-visit-sites{bottom:5px;gap:5px;padding:4px}.world-visit-sites button{min-height:29px;font-size:.62rem;padding:4px 8px}.world-visit #world-site-card{top:72px;max-height:calc(100dvh - 120px)}}
+.world-switcher{display:grid;grid-template-columns:1fr 1fr;gap:5px;flex:none}
+.world-switcher .btn{min-height:32px;font-size:.70rem;padding:5px}
+.world-list-header{display:flex;gap:5px;align-items:center;flex:none}
+.world-list-header .world-status{flex:1}
+.world-list-header .btn{min-height:30px;font-size:.68rem;padding:4px 8px}
+@media(max-height:430px){.world-switcher .btn,.world-list-header .btn{min-height:25px;font-size:.62rem;padding:3px 6px}}

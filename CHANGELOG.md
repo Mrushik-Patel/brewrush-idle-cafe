@@ -70,3 +70,9 @@
 - Added a compact My City directory for owned and future cafés, factories and properties. Next café displays remaining customer count and exact unlock requirements; World tab explicitly states real online visits are not available. Tap Locate or the projected ownership nameboard to inspect a real plot, return to the active café or manage an owned branch. Layout excludes HUD, open modal panels and overlapping boards.
 - Replaced artificial pedestrian bobbing/ground offsets with measured venue floor heights and per-pose sampled shoe contact from the existing skinned rig. Queue, dining and departure paths account for actual landscaping, counter, chair and sidewall footprints. Existing chair reservations, order payments, saves, currency, staff capacity and progression rules remain unchanged.
 - Added five automated geometry/navigation regressions (30 total) and a landscape browser fixture for the directory, factory board and actual skinned foot contact. Android device performance remains to be checked.
+
+## V9.0 — real shared city visits
+- Added a real API, persistent SQLite development server and an equivalent Worker/D1 adapter with a schema migration and production rate-limit gate. No fake players, automatic upload, chat, ranks, trading or public money balances.
+- World directory supports opt-in publishing of bounded visual portfolios, browse/pagination, visit by city code, snapshot refresh and removal. A generated private capability controls changes; public city IDs cannot overwrite other cities.
+- Rendered an isolated visitor scene using the player's own shared café/factory/property levels, visible site boards, read-only site details and Return home. Existing home state, stations, offline income and local save namespace are unchanged.
+- Existing solo static launch still works. No public backend, paid service or Android release has been deployed.

@@ -25,3 +25,7 @@
 - [ ] Convert factory passive-only abstraction into deeper supply-chain inventory with real bounded delivery, material flow, rent/wages/net accounting and per-site staff simulation incl. non-active sites; preserve current save/economic benefits and test migrations. Continue SimCity visual acceptance and physical Android profiling.
 - [x] V8.4: ownership nameboards and My City directory, next café progress and real-world-visit status; measured walk surfaces and posed shoe grounding, landscaping-aware pedestrian paths.
 - [ ] Physical Android validation of grounding, route congestion and map board readability across device sizes, plus native frame pacing.
+- [x] V9.0: real opt-in world snapshot API, local persistent multi-device directory, read-only 3D visits and removal. No public deployment.
+- [ ] Owner-approved Free Worker/D1 deployment, production origins, live remote-device acceptance, privacy and age-audience review, quotas/abuse protection and recovery.
+- [ ] Integrated logistics: visible plantation-to-café delivery with one idempotent stock receipt; preserve current passive income, then expand the chain.
+- [ ] Plot-by-plot branch growth, daily contracts and city events, collectible décor; opt-in friends and likes after authentication and abuse safeguards.
