@@ -308,7 +308,7 @@ button:focus-visible {outline:2px solid #d4b877;outline-offset:2px;}
 .city-next-cafe strong{display:block;color:#205273;font-size:.77rem}
 .city-next-cafe .city-unlock-progress{height:7px;border-radius:5px;background:#bfd7dc;overflow:hidden;margin:5px 0}
 .city-next-cafe .city-unlock-progress span{display:block;height:100%;background:linear-gradient(90deg,#38b7a6,#f8cc56)}
-.city-directory-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;background:#c8e2eb;border-radius:7px;padding:3px;flex:none}
+.city-directory-tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;background:#c8e2eb;border-radius:7px;padding:3px;flex:none}
 .city-directory-tabs button{border:0;border-radius:5px;padding:6px 2px;color:#21536c;background:transparent;font-size:.69rem;font-weight:800}
 .city-directory-tabs button.active{background:linear-gradient(#39b5c8,#217fa2);color:white;box-shadow:0 1px 0 #1f5b77}
 .city-lot-toggle{display:flex;align-items:center;gap:6px;font-size:.67rem;font-weight:700;color:#396477;padding:2px 4px;flex:none}
@@ -377,3 +377,13 @@ button:focus-visible {outline:2px solid #d4b877;outline-offset:2px;}
 .city-map-label[data-kind="delivery"]{background:linear-gradient(#edbc51,#ae721d);border-color:#fff2b4;color:#332809;box-shadow:0 2px 0 #75541e,0 3px 8px #332b1c55}
 .city-map-label[data-kind="delivery"] small{color:#51370c}
 .city-map-label[data-kind="delivery"]::after{background:#ae721d;border-color:#fff2b4}
+
+/* V9.2 wholesale board and paid, timed branch development. */
+.site-expansion{padding:8px;margin:6px 0;border:1px solid #8cbac6;background:#eaf7fa;border-radius:8px;color:#245068}.site-expansion strong{font-size:.74rem;display:block}.site-expansion p{font-size:.66rem;margin:5px 0}.expansion-progress{height:5px;border-radius:5px;overflow:hidden;background:#bdd8df;margin:4px 0}.expansion-progress i{display:block;height:100%;background:linear-gradient(90deg,#28a8c1,#f4c256)}.contract-stock{flex:none;padding:9px;border-radius:8px;background:#dff3ee;color:#21586a;font-size:.72rem;line-height:1.4}.contract-stock strong{display:block;font-size:.87rem}.city-directory.contract-mode .city-next-cafe,.city-directory.contract-mode .city-lot-toggle{display:none}.contract-done{color:#21836d;font-weight:700}
+@media(max-height:430px){.site-expansion{padding:5px;margin:4px 0}.site-expansion strong{font-size:.65rem}.site-expansion p{font-size:.58rem}.contract-stock{padding:5px;font-size:.61rem}.contract-stock strong{font-size:.73rem}}
+
+.city-site-card{max-height:calc(100dvh - 160px);overflow-y:auto;overscroll-behavior:contain}@media(max-height:430px){.city-site-card{max-height:calc(100dvh - 68px)}}
+
+.contract-stock .contract-locate{font-size:.65rem;min-height:25px;padding:3px 7px;margin-top:4px}.contract-mode .city-directory-row{gap:2px;padding:6px}.contract-mode .dir-row-actions{margin-top:0}.city-site-card #city-site-return{font-size:.7rem;min-height:26px}
+
+.contract-mode .city-directory-row{flex-direction:row;align-items:center;gap:5px}.contract-mode .dir-row-info{flex:1;min-width:0}.contract-mode .dir-row-actions{flex:none;align-self:center}.contract-mode .dir-row-actions .btn{white-space:nowrap}.contract-mode .contract-stock{padding:5px 8px}.contract-mode .dir-row-info p{line-height:1.18}

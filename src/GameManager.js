@@ -25,6 +25,8 @@ import {placeCityLabels} from './CityNavigation.js';
 import {WorldDirectory} from './WorldDirectory.js';
 import {cityPreviewState} from './WorldSnapshot.js';
 import {normalizeLogistics,createShipment,receiveShipment,shipmentRequirement,shipmentProgress,STOCK_CAPACITY} from './Logistics.js';
+import {CONTRACTS,contractBoard,contractRequirement,fulfillContract} from './Contracts.js';
+import {EXPANSION_NAMES,expansionStatus,expansionPlan,expansionRequirement,startExpansion,finishExpansion} from './BranchExpansion.js';
 import { NotificationService } from './NotificationService.js';
 import { AnalyticsService } from './AnalyticsService.js';
 import { uiIcon, stationIcon, locationIcon, staffIcon, propertyIcon } from './UiIcons.js';
@@ -45,7 +47,7 @@ let selectedCitySite=null;
 let cityDirectoryOpen=false,cityDirectoryTab='cafes',showFutureCityLots=false,cityDirectorySignature='';
 const cityLabelEls=new Map();let lastCityLabelAt=-Infinity;
 let selectedVisitSite=null;
-let deliveryFollow=false,deliveryHidden=false,deliveryLastUi=0,deliverySaveRetry=0;
+let deliveryFollow=false,deliveryHidden=false,deliveryLastUi=0,deliverySaveRetry=0,expansionSaveRetry=0;
 const worldDirectory=new WorldDirectory({getState:()=>state,onVisit:openWorldVisit});
 
 let activeTab = null;
@@ -550,6 +552,7 @@ function renderCityDirectory(){
   if(!cityDirectoryOpen)return;
   const directory=document.getElementById('city-directory');
   directory.classList.toggle('world-mode',cityDirectoryTab==='world');
+  directory.classList.toggle('contract-mode',cityDirectoryTab==='contracts');
   if(cityDirectoryTab==='world'){
     document.getElementById('city-directory-summary').textContent='Visit real shared cities';
     document.querySelectorAll('[data-city-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.cityTab==='world');b.setAttribute('aria-pressed',String(b.dataset.cityTab==='world'));});
@@ -558,6 +561,7 @@ function renderCityDirectory(){
     return;
   }
   if(worldDirectory.container)worldDirectory.unmount();
+  if(cityDirectoryTab==='contracts'){renderContracts();return;}
   const highest=highestOpenedLocation(state),owned=[highest+1,empireMgr.ensure(state).ownedProperties.length,Object.values(empireMgr.ensure(state).facilities).filter(n=>n>0).length];
   const summary=document.getElementById('city-directory-summary');
   summary.textContent=owned[0]+' cafés · '+owned[2]+' factories · '+owned[1]+' properties';
@@ -577,7 +581,7 @@ function renderCityDirectory(){
     const s=citySiteState(state,site);
     if(site.kind==='factories')return [s.owned,s.level,empireMgr.factoryRequirement(state,site.id),state.cash>=empireMgr.getFacilityCost(state,site.entry)];
     if(site.kind==='properties')return [s.owned,empireMgr.propertyRequirement(state,site.id),state.cash>=site.entry.purchasePrice];
-    return [s.owned,s.active,s.manageable,s.level,s.staff,s.rate,state.cash>=site.entry.unlockCost,economy.getCityRequirement(state,site.index)];
+    return [s.owned,s.active,s.manageable,s.level,s.staff,s.rate,s.expansionStage,!!s.expansionJob,state.cash>=site.entry.unlockCost,economy.getCityRequirement(state,site.index)];
   })]);
   if(sig===cityDirectorySignature)return;
   cityDirectorySignature=sig;
@@ -602,12 +606,13 @@ function renderCityDirectory(){
       status=s.owned?'MY PROPERTY · +$'+formatMoney(site.entry.passiveIncome)+'/s passive':'FUTURE PROPERTY · '+(req||'Ready to buy');
       action=s.owned?'Inspect':req?'Requirements':'Buy property';run=()=>selectCitySite(site.id);
     }
+    if(site.kind==='cafes'&&s.owned)status+=' · '+(s.expansionJob?'Building':EXPANSION_NAMES[s.expansionStage||0]);
     const main=document.createElement('div');main.className='dir-row-main';
     const icon=document.createElement('div');icon.className='row-icon';icon.innerHTML=site.kind==='cafes'?locationIcon(site.entry.id):site.kind==='factories'?uiIcon('factory'):propertyIcon(site.id);
     const info=document.createElement('div');info.className='dir-row-info';const title=document.createElement('h3');title.textContent=site.entry.name;
     const detail=document.createElement('p');detail.textContent=status;info.append(title,detail);main.append(icon,info);row.appendChild(main);
     const buttons=document.createElement('div');buttons.className='dir-row-actions';
-    if(!s.active){const locate=document.createElement('button');locate.className='btn btn-cream';locate.textContent='Locate';locate.onclick=()=>selectCitySite(site.id);buttons.appendChild(locate);}
+    if(!s.active||site.kind==='cafes'){const locate=document.createElement('button');locate.className='btn btn-cream';locate.textContent='Locate';locate.onclick=()=>selectCitySite(site.id);buttons.appendChild(locate);}
     const btn=document.createElement('button');btn.className='btn '+(s.owned?'btn-sage':'btn-amber');btn.textContent=action;btn.disabled=disabled;btn.onclick=run;buttons.appendChild(btn);row.appendChild(buttons);list.appendChild(row);
   }
   list.scrollTop=scroll;
@@ -627,7 +632,7 @@ function syncCityLabels(now){
     const truck=sceneMgr.deliveryTruck.position.clone();truck.y+=1.55;
     markers.push({...sceneMgr.projectToScreen(truck),id:'delivery_truck_board',kind:'delivery',owned:true,name:'Coffee delivery',caption:state.logistics.shipment.amount+' CRATES',priority:115});
   }
-  if(!visiting&&sceneMgr.deliveryStockMesh?.parent===sceneMgr.cityFabric&&state.logistics?.stock>0&&selectedCitySite==='cafe_cozy_cafe'){
+  if(!visiting&&sceneMgr.deliveryStockMesh?.parent===sceneMgr.cityFabric&&state.logistics?.stock>0&&selectedCitySite==='cafe_cozy_cafe'&&!expansionStatus(state,'cozy_cafe').job&&!expansionStatus(state,'cozy_cafe').stage){
     const pile=sceneMgr.deliveryStockMesh.position.clone();pile.y+=1.0;
     markers.push({...sceneMgr.projectToScreen(pile),id:'delivery_stock_board',kind:'delivery',owned:true,name:'Cozy coffee stock',caption:state.logistics.stock+' / '+STOCK_CAPACITY+' CRATES',priority:105});
   }
@@ -680,7 +685,7 @@ function inspectVisitSite(id){
   const lot=sceneMgr.visitEstateMap?.get(id);if(!sceneMgr.focusVisitSite(id)||!lot)return;
   selectedVisitSite=id;const site=lot.userData.citySite,status=lot.userData.siteStatus;
   document.getElementById('world-site-title').textContent=site.entry.name;
-  document.getElementById('world-site-detail').textContent=site.kind==='cafes'?'Espresso Lv '+status.level+' · '+status.staff+' staff':site.kind==='factories'?'Factory level '+status.level:'Owned real estate';
+  document.getElementById('world-site-detail').textContent=site.kind==='cafes'?'Espresso Lv '+status.level+' · '+status.staff+' staff · '+EXPANSION_NAMES[status.expansionStage||0]:site.kind==='factories'?'Factory level '+status.level:'Owned real estate';
   document.getElementById('world-site-card').classList.remove('hidden');
 }
 function closeVisitSite(){selectedVisitSite=null;document.getElementById('world-site-card').classList.add('hidden');}
@@ -712,6 +717,72 @@ function changeManagedCafe(index,build=false){
   renderAll();return true;
 }
 
+function renderContracts(){
+ const now=Date.now(),board=contractBoard(state,now),stock=normalizeLogistics(state.logistics).stock;
+ document.getElementById('city-directory-summary').textContent='Daily local wholesale orders';
+ document.querySelectorAll('[data-city-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.cityTab==='contracts');b.setAttribute('aria-pressed',String(b.dataset.cityTab==='contracts'));});
+ const requirements=CONTRACTS.map(c=>contractRequirement(state,c.id,now));
+ const signature=JSON.stringify(['contracts',board.day,board.claimed,stock,requirements]);
+ if(cityDirectorySignature===signature)return;cityDirectorySignature=signature;
+ const list=document.getElementById('city-directory-list'),scroll=list.scrollTop;
+ list.replaceChildren();const intro=document.createElement('div');intro.className='contract-stock';
+ const amount=document.createElement('strong');amount.textContent=stock+' / '+STOCK_CAPACITY+' crates in Cozy storage';
+ const desc=document.createElement('div');desc.textContent=board.claimed.length+' / '+CONTRACTS.length+' complete · Resets 00:00 UTC';
+ const source=document.createElement('button');source.className='btn btn-cream contract-locate';source.textContent='Locate plantation';source.onclick=()=>selectCitySite('fac_plantation');
+ intro.append(amount,desc,source);list.append(intro);
+ for(const [i,c] of CONTRACTS.entries()){
+  const row=document.createElement('div');row.className='city-directory-row'+(board.claimed.includes(c.id)?' owned':'');row.dataset.contractId=c.id;
+  const info=document.createElement('div');info.className='dir-row-info';
+  const title=document.createElement('h3');title.textContent=c.name;
+  const detail=document.createElement('p');detail.textContent=c.detail+' · '+c.crates+' crates · $'+formatMoney(c.cash);
+  const req=document.createElement('p');req.textContent=requirements[i]||'Ready to fulfill';if(board.claimed.includes(c.id))req.className='contract-done';
+  info.append(title,detail,req);row.append(info);
+  const buttons=document.createElement('div');buttons.className='dir-row-actions';
+  const b=document.createElement('button');b.className='btn btn-amber';b.textContent=board.claimed.includes(c.id)?'Completed':'Fulfill $'+formatMoney(c.cash);b.disabled=!!requirements[i];b.onclick=()=>completeContract(c.id);
+  buttons.append(b);row.append(buttons);list.append(row);
+ }
+ list.scrollTop=scroll;
+}
+function completeContract(id){
+ if(sceneMgr.districtKind==='visit')return;
+ const next=fulfillContract(state,id,Date.now());if(!next){showToast(contractRequirement(state,id)||'Contract unavailable');return;}
+ if(!saveMgr.save(next)){showToast('Save failed. Stock and cash unchanged.');return;}
+ state=next;cityDirectorySignature='';const c=CONTRACTS.find(x=>x.id===id);
+ audio.playUnlock();showToast('Contract fulfilled: +$'+formatMoney(c.cash));renderAll();
+}
+function renderSiteExpansion(site,status){
+ const block=document.getElementById('city-site-expansion'),btn=document.getElementById('city-expansion-build');
+ block.classList.toggle('hidden',site.kind!=='cafes'||!status.owned);
+ if(site.kind!=='cafes'||!status.owned)return;
+ const current=expansionStatus(state,site.entry.id),now=Date.now(),plan=expansionPlan(site.index,current.stage+1);
+ const title=document.getElementById('city-expansion-title'),detail=document.getElementById('city-expansion-detail'),fill=document.getElementById('city-expansion-fill');
+ title.textContent='Development '+current.stage+'/2 · '+EXPANSION_NAMES[current.stage];
+ const req=expansionRequirement(state,site.index,now);
+ if(current.job){
+  const left=Math.max(0,current.job.endAt-now);detail.textContent='Building '+EXPANSION_NAMES[current.job.stage]+' · '+Math.ceil(left/1000)+'s left';
+  fill.style.width=Math.round(Math.max(0,Math.min(1,(now-current.job.startAt)/(current.job.endAt-current.job.startAt)))*100)+'%';btn.textContent='Under construction';btn.disabled=true;btn.onclick=null;
+ }else if(!plan){
+  detail.textContent='Fully developed · +2 customer queue capacity';fill.style.width='100%';btn.textContent='Complete';btn.disabled=true;btn.onclick=null;
+ }else{
+  detail.textContent=plan.name+' · '+Math.round(plan.duration/60000)+' min · +1 queue capacity'+(req?' · '+req:'');
+  fill.style.width=(current.stage*50)+'%';btn.textContent='Build $'+formatMoney(plan.cost);btn.disabled=!!req;btn.onclick=()=>buildExpansion(site.index);
+ }
+}
+function buildExpansion(index){
+ if(sceneMgr.districtKind==='visit')return;
+ const next=startExpansion(state,index,Date.now());if(!next){showToast(expansionRequirement(state,index)||'Cannot build');return;}
+ if(!saveMgr.save(next)){showToast('Save failed. Construction not charged.');return;}
+ state=next;const id='cafe_'+LOCATIONS[index].id;
+ sceneMgr.syncCityEstate(state,id);showToast('Construction started: '+LOCATIONS[index].name);renderAll();
+}
+function tickExpansion(now){
+ if(now<expansionSaveRetry)return;
+ const result=finishExpansion(state,now);if(!result)return;
+ if(!saveMgr.save(result.state)){expansionSaveRetry=now+1000;return;}
+ state=result.state;
+ if(sceneMgr.cityFabric&&sceneMgr.districtKind!=='visit')for(const id of result.finished)sceneMgr.syncCityEstate(state,'cafe_'+id);
+ if(sceneMgr.districtKind!=='visit')showToast('Expansion complete: '+result.finished.map(id=>LOCATIONS.find(l=>l.id===id).name).join(', '));renderAll();
+}
 function renderSiteLogistics(site,status){
   const block=document.getElementById('city-site-logistics'),btn=document.getElementById('city-site-dispatch');
   const plantation=site.id==='fac_plantation',cozy=site.id==='cafe_cozy_cafe';
@@ -807,6 +878,7 @@ function renderSelectedCitySite(){
   action.textContent=button;action.disabled=disabled;action.onclick=run;
   document.getElementById('city-site-return').classList.toggle('hidden',site.kind==='cafes'&&s.active);
   renderSiteLogistics(site,s);
+  renderSiteExpansion(site,s);
 }
 function openBusinessMap(builtId=null){
   if(!sceneMgr.cityFabric){
@@ -1192,6 +1264,7 @@ function loop(now) {
   customerMgr.update(dt, state, economy.getMaxQueue(state), speedMult, stationMgr);
   staffMgr.update(dt, state, speedMult);
   tickLogistics(Date.now());
+  tickExpansion(Date.now());
   sceneMgr.update(dt);
   syncOverlays();syncCityLabels(now);
 

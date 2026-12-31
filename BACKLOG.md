@@ -31,3 +31,5 @@
 - [ ] Plot-by-plot branch growth, daily contracts and city events, collectible décor; opt-in friends and likes after authentication and abuse safeguards.
 - [x] V9.1: physically visible first plantation-to-Cozy truck route, private bounded stock, persistent shipment and one receipt.
 - [ ] Turn starter stock into a broader processing/roasting supply chain and meaningful demand/contracts; add more branch construction stages and logistics routes. Avoid introducing a hard stop to legacy café operations.
+- [x] V9.2: actual stock-consuming daily wholesale contracts, two physical/timed café plot expansions, branch-local customer queue capacity, old-save and visual snapshot compatibility.
+- [ ] V9.3+: deeper roasting/processing routes and branch-specific inventories, expansion of playable venue interiors, seasonal city events and collectible décor. Add social features only after approved public backend and audience/abuse review.

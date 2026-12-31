@@ -68,7 +68,7 @@
     <div class="directory-header"><div><span class="site-kicker">BREWRUSH EMPIRE</span><h2>My City</h2><p id="city-directory-summary">Your businesses</p></div><button id="city-directory-close" class="circle-btn sm-btn" aria-label="Close My City">×</button></div>
     <div id="city-next-cafe" class="city-next-cafe"></div>
     <div class="city-directory-tabs" role="group" aria-label="Filter city sites">
-      <button data-city-tab="cafes" class="active">Cafés</button><button data-city-tab="factories">Factories</button><button data-city-tab="properties">Property</button><button data-city-tab="world">World</button>
+      <button data-city-tab="cafes" class="active">Cafés</button><button data-city-tab="factories">Factories</button><button data-city-tab="properties">Property</button><button data-city-tab="contracts">Contracts</button><button data-city-tab="world">World</button>
     </div>
     <label class="city-lot-toggle"><input type="checkbox" id="city-show-future"> Show future lots on map</label>
     <div id="city-directory-list" class="city-directory-list"></div>
@@ -76,13 +76,14 @@
   <aside id="city-site-card" class="city-site-card hidden" aria-label="Selected business plot">
     <div class="city-site-heading"><span class="site-kicker" id="city-site-kind">YOUR CITY</span><button id="city-site-close" class="circle-btn sm-btn" aria-label="Close site">×</button></div>
     <h3 id="city-site-name"></h3><p id="city-site-status"></p><p id="city-site-detail"></p>
+    <button id="city-site-action" class="btn btn-sage full"></button>
+    <button id="city-site-return" class="btn btn-cream full">Return to current café</button>
+    <div id="city-site-expansion" class="site-expansion hidden"><strong id="city-expansion-title"></strong><p id="city-expansion-detail"></p><div class="expansion-progress"><i id="city-expansion-fill"></i></div><button id="city-expansion-build" class="btn btn-amber full"></button></div>
     <div id="city-site-logistics" class="site-logistics hidden">
       <strong id="city-site-stock">Coffee shipment</strong>
       <p id="city-site-delivery-status"></p>
       <button id="city-site-dispatch" class="btn btn-amber full">Dispatch coffee</button>
     </div>
-    <button id="city-site-action" class="btn btn-sage full"></button>
-    <button id="city-site-return" class="btn btn-cream full">Return to current café</button>
   </aside>
   <div id="district-bar" class="district-bar hidden">
     <span id="district-name">Empire District</span>

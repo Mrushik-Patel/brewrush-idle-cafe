@@ -5,6 +5,7 @@ import {highestOpenedLocation,canManageCafe,getSavedCafePassiveRate} from './Bus
 import {buildEmpirePlot} from './EmpireDistrict.js';
 import {kit,board,vehicle,batchStreetScenery,buildStreetStation,finishDetailedStation,planter,bench} from './StreetCartScene.js';
 import {streetMaterial} from './StreetMaterials.js';
+import {expansionStatus} from './BranchExpansion.js';
 
 // Globally fixed registry locations inside the EXISTING street network.
 // Gameplay is still rendered around the active management venue at origin;
@@ -21,9 +22,48 @@ export function citySiteState(state,site){
   if(site.kind==='properties')return {owned:!!state.empire?.ownedProperties?.includes(site.id),level:0,active:false,manageable:false};
   const owned=site.index<=highestOpenedLocation(state),active=site.index===state.locationIndex;
   const saved=active?state:state.locationProgress?.[site.entry.id];
-  return {owned,active,level:saved?.stations?.espresso||1,staff:Object.values(saved?.staff||{}).reduce((a,b)=>a+b,0),stations:{...saved?.stations},seating:saved?.upgrades?.seating||0,manageable:canManageCafe(state,site.index),rate:active?0:getSavedCafePassiveRate(state,site.index)};
+  const development=expansionStatus(state,site.entry.id);
+  return {owned,active,expansionStage:development.stage,expansionJob:development.job,level:saved?.stations?.espresso||1,staff:Object.values(saved?.staff||{}).reduce((a,b)=>a+b,0),stations:{...saved?.stations},seating:saved?.upgrades?.seating||0,manageable:canManageCafe(state,site.index),rate:active?0:getSavedCafePassiveRate(state,site.index)};
 }
-export function citySiteSignature(status){return [status.owned,status.level,status.active,status.manageable,status.staff||0,status.rate||0,status.seating||0,STATIONS.map(st=>status.stations?.[st.id]||0).join(',')].join(':');}
+export function citySiteSignature(status){return [status.owned,status.level,status.active,status.manageable,status.staff||0,status.rate||0,status.seating||0,status.expansionStage||0,status.expansionJob?.stage||0,STATIONS.map(st=>status.stations?.[st.id]||0).join(',')].join(':');}
+function expansionModel(k,site,s){
+ const g=new THREE.Group();g.name='branch_expansion';
+ const stage=s.expansionStage||0,job=s.expansionJob?.stage||0;
+ const pale=k.mat(0xf3f6ed,.57),teal=k.mat(0x1f829c,.43,.22),frame=k.mat(0x395b70,.42,.32),glass=k.mat(0x5b9cc0,.19,.46),gold=k.mat(0xf7c34c,.64),deck=streetMaterial('paving',0xe5e9e3);
+ if(stage>=1){
+  // Paved public terrace, original slender steel pergola, integrated benches
+  // and planting. Open lattice keeps the dining tables visible from above.
+  k.box(g,7.1,.12,1.64,0,.17,2.52,deck,false);
+  for(const x of [-3.43,3.43])for(const z of [1.82,3.22])k.box(g,.095,1.90,.10,x,1.16,z,frame);
+  for(const z of [1.82,3.22])k.box(g,7.0,.10,.13,0,2.14,z,teal);
+  for(let x=-3.35;x<=3.36;x+=.44)k.box(g,.10,.075,1.52,x,2.22,2.52,teal);
+  for(const x of [-3.04,3.04]){k.box(g,.37,.10,1.12,x,.43,2.55,gold);for(const z of [2.15,2.94])k.box(g,.045,.30,.045,x,.25,z,frame);}
+  if(stage>=2){
+   // Attached service wing: real extended volume, glazed loading hatch,
+   // roof ventilator, ribbed siding and gold entry canopy.
+   const x=3.77,z=-.55,w=1.45,d=2.55,h=2.42;
+   k.box(g,w,.14,d,x,.18,z,deck,false);k.box(g,w,h,d,x,h/2+.25,z,pale);
+   k.box(g,w+.16,.15,d+.16,x,h+.29,z,teal);
+   k.box(g,.045,1.20,1.75,x+w/2+.01,1.58,z,glass);
+   for(const zz of [z-.82,z,z+.82])k.box(g,.071,1.26,.05,x+w/2+.035,1.58,zz,frame);
+   k.box(g,w*.78,1.45,.05,x,1.02,z+d/2+.025,glass);
+   k.box(g,w+.11,.09,.38,x,1.92,z+d/2+.20,gold);
+   k.box(g,.66,.30,.71,x,h+.52,z-.47,frame);
+   for(let j=0;j<5;j++)k.box(g,.58,.025,.047,x,h+.69,z-.73+j*.12,pale);
+   board(g,k,'SERVICE','ANNEX',1.17,.38,x,2.32,z+d/2+.05,'#176b8a');
+  }
+ }
+ if(job){
+  const isTerrace=job===1,x=isTerrace?0:3.77,z=isTerrace?2.52:-.55,w=isTerrace?7.0:1.55,d=isTerrace?1.65:2.65;
+  const sand=streetMaterial('paving',0xb5b1a4);k.box(g,w,.075,d,x,.2,z,sand,false);
+  for(const dx of [-w/2+.10,w/2-.10])for(const dz of [-d/2+.10,d/2-.10])k.box(g,.095,1.1,.095,x+dx,.79,z+dz,gold);
+  for(const dz of [-d/2+.08,d/2-.08])for(const yy of [.52,.99])k.box(g,w-.12,.08,.08,x,yy,z+dz,frame);
+  for(const dx of [-w/2+.08,w/2-.08])for(const yy of [.52,.99])k.box(g,.08,.08,d-.1,x+dx,yy,z,frame);
+  for(let j=0;j<3;j++)k.box(g,.46,.18,.42,x,.36+j*.19,z,pale);
+  board(g,k,'CONSTRUCTION','IN PROGRESS',isTerrace?2.6:1.34,.43,x,1.55,z+d/2,'#9a6b20');
+ }
+ batchStreetScenery(g,new Set());return g;
+}
 function branch(k,site,s){
   const g=new THREE.Group();g.name=site.id;g.userData.dynamicCityPlot=true;
   const ground=streetMaterial('paving',0xdce6e7),wall=streetMaterial('plaster',0xf5f7ef),roof=k.mat(0x246b8b,.55,.22),glass=k.mat(0x5894bb,.17,.48),frame=k.mat(0xcbdce2,.45,.40);
@@ -101,7 +141,9 @@ function branch(k,site,s){
     board(body,k,site.entry.name.toUpperCase(),label,4.8,.63,0,1.10,3.12,'#176b8a');
     if(s.staff>0){const service=vehicle(k,0x3197ac);service.scale.setScalar(.85);service.position.set(3.3,.12,-2.91);body.add(service);}
   }
-  batchStreetScenery(body,new Set());batchStreetScenery(g,new Set([body]));
+  batchStreetScenery(body,new Set());
+  const expansion=s.owned&&(s.expansionStage||s.expansionJob)?expansionModel(k,site,s):null;if(expansion)g.add(expansion);
+  batchStreetScenery(g,new Set([body,...(expansion?[expansion]:[])]));
   return g;
 }
 export function makeCitySite(site,s){

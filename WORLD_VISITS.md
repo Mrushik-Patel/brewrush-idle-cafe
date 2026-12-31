@@ -28,3 +28,5 @@ For production: review child-directed audience requirements, abuse controls and 
 ## Verification
 `node --test tests/*.test.mjs`
 For the two-context landscape end-to-end check: start the dev server with a disposable database on a unique port, then run `python tests/browser_world_visits.py` with `BREWRUSH_QA_ORIGIN`, `BREWRUSH_QA_OUTPUT`, `CHROMIUM_EXECUTABLE` configured. Browser capture software rendering validates visible interactions, not Android device FPS.
+
+V9.2 snapshots may additionally include a bounded completed café `expansion` stage of 1 or 2 (omitted for original plots). Older snapshots without that property remain compatible with the revised reader. Private construction timers, stock, contract history and cash are not shared. All clients and the server should be updated together before public hosting.

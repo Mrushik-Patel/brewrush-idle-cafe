@@ -1,6 +1,8 @@
 import { SAVE_VERSION, LOCATIONS } from './config.js';
 import {highestOpenedLocation} from './BusinessPortfolio.js';
 import {normalizeLogistics} from './Logistics.js';
+import {normalizeContracts} from './Contracts.js';
+import {normalizeExpansion} from './BranchExpansion.js';
 
 const SAVE_KEY = 'brewrush_idle_cafe_save';
 const BACKUP_KEY = SAVE_KEY + '_previous';
@@ -61,6 +63,8 @@ export function createDefaultState() {
     },
     noAds: false,
     logistics:normalizeLogistics(null),
+    contracts:normalizeContracts(null),
+    expansion:normalizeExpansion(null),
     pendingOfflineReward: null,
     settings: {
       sfx: true,
@@ -110,6 +114,8 @@ export class SaveManager {
         totalWholesaleEarned: Number.isFinite(data.empire?.totalWholesaleEarned) ? data.empire.totalWholesaleEarned : 0,
       },
       logistics:normalizeLogistics(data.logistics),
+      contracts:normalizeContracts(data.contracts),
+      expansion:normalizeExpansion(data.expansion),
       claimedMissions: Array.isArray(data.claimedMissions) ? data.claimedMissions : [],
       pendingOfflineReward: validPendingReward(data.pendingOfflineReward) ? data.pendingOfflineReward : null,
       lastSaveTs: Number.isFinite(data.lastSaveTs) ? data.lastSaveTs : Date.now(),

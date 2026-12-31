@@ -1,5 +1,6 @@
 import { STATIONS, STAFF_DEFS, UPGRADE_DEFS, LOCATIONS, MILESTONES } from './config.js';
 import {highestOpenedLocation,getSavedCafePassiveRate} from './BusinessPortfolio.js';
+import {expansionStatus} from './BranchExpansion.js';
 
 export class EconomyManager {
   getLocation(state) {
@@ -100,7 +101,7 @@ export class EconomyManager {
   }
 
   getMaxQueue(state) {
-    return 3 + (state.staff.cashier || 0) + (state.upgrades.seating || 0);
+    return 3 + (state.staff.cashier || 0) + (state.upgrades.seating || 0) + expansionStatus(state,this.getLocation(state).id).stage;
   }
 
   getStationCapacity(state){

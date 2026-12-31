@@ -3,6 +3,7 @@
 import {LOCATIONS,STATIONS,STAFF_DEFS,UPGRADE_DEFS} from './config.js';
 import {PROPERTIES,FACTORIES} from './empireConfig.js';
 import {highestOpenedLocation} from './BusinessPortfolio.js';
+import {expansionStatus} from './BranchExpansion.js';
 export const WORLD_SCHEMA=1;
 const plain=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const int=(x,min,max)=>Number.isInteger(x)&&x>=min&&x<=max;
@@ -17,7 +18,8 @@ export function makeCitySnapshot(state){
     version:WORLD_SCHEMA, cafes:LOCATIONS.slice(0,highest+1).map((loc,i)=>{
       const saved=i===state.locationIndex?state:state.locationProgress?.[loc.id]||{};
       const stations=limited(STATIONS,saved.stations);stations.espresso=Math.max(1,stations.espresso);
-      return {id:loc.id,stations,staff:limited(STAFF_DEFS,saved.staff),upgrades:limited(UPGRADE_DEFS,saved.upgrades)};
+      const expansion=expansionStatus(state,loc.id).stage;
+      return {id:loc.id,stations,staff:limited(STAFF_DEFS,saved.staff),upgrades:limited(UPGRADE_DEFS,saved.upgrades),...(expansion?{expansion}:{})};
     }),
     factories:limited(FACTORIES,state.empire?.facilities,20),
     properties:PROPERTIES.filter(p=>state.empire?.ownedProperties?.includes(p.id)).map(p=>p.id)
@@ -31,9 +33,9 @@ export function validateCitySnapshot(input){
   if(!plain(input)||input.version!==WORLD_SCHEMA||Object.keys(input).sort().join(',')!=='cafes,factories,properties,version')throw Error('Unsupported city snapshot');
   if(!Array.isArray(input.cafes)||!int(input.cafes.length,1,LOCATIONS.length))throw Error('Invalid cafés');
   const cafes=input.cafes.map((c,i)=>{
-    if(!plain(c)||Object.keys(c).sort().join(',')!=='id,staff,stations,upgrades'||c.id!==LOCATIONS[i].id)throw Error('Invalid café');
+    if(!plain(c)||!['id,staff,stations,upgrades','expansion,id,staff,stations,upgrades'].includes(Object.keys(c).sort().join(','))||c.id!==LOCATIONS[i].id||('expansion' in c&&!int(c.expansion,1,2)))throw Error('Invalid café');
     const stations=strictLevels(c.stations,STATIONS,160);if(stations.espresso<1)throw Error('Missing espresso');
-    return {id:c.id,stations,staff:strictLevels(c.staff,STAFF_DEFS,0),upgrades:strictLevels(c.upgrades,UPGRADE_DEFS,0)};
+    return {id:c.id,stations,staff:strictLevels(c.staff,STAFF_DEFS,0),upgrades:strictLevels(c.upgrades,UPGRADE_DEFS,0),...(c.expansion?{expansion:c.expansion}:{})};
   });
   const factories=strictLevels(input.factories,FACTORIES,20);
   if(!Array.isArray(input.properties)||input.properties.length>PROPERTIES.length||new Set(input.properties).size!==input.properties.length||input.properties.some(p=>!PROPERTIES.some(d=>d.id===p)))throw Error('Invalid properties');
@@ -45,7 +47,7 @@ export function cityPreviewState(input){
   return {locationIndex:snapshot.cafes.length-1,highestLocationIndex:snapshot.cafes.length-1,
     stations:active.stations,staff:active.staff,upgrades:active.upgrades,
     locationProgress:Object.fromEntries(snapshot.cafes.map(c=>[c.id,{stations:c.stations,staff:c.staff,upgrades:c.upgrades}])),
-    empire:{facilities:snapshot.factories,ownedProperties:snapshot.properties}};
+    empire:{facilities:snapshot.factories,ownedProperties:snapshot.properties},expansion:{version:1,sites:Object.fromEntries(snapshot.cafes.filter(c=>c.expansion).map(c=>[c.id,{stage:c.expansion,job:null}]))}};
 }
 export function citySummary(snapshot){
   return {cafes:snapshot.cafes.length,factories:Object.values(snapshot.factories).filter(n=>n>0).length,properties:snapshot.properties.length};

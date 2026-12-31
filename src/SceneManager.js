@@ -946,12 +946,14 @@ export class SceneManager {
       if(old){
         const development=old.getObjectByName('site_development');
         if(development)this.constructionAnimations.delete(development);
+        const expansion=old.getObjectByName('branch_expansion');if(expansion)this.constructionAnimations.delete(expansion);
         this.cityEstateRoot.remove(old);this.disposeWorld(old);
       }
       const lot=makeCitySite(site,status);this.cityEstateRoot.add(lot);this.cityEstateMap.set(site.id,lot);
       lot.updateWorldMatrix(true,true);lot.userData.labelTop=new THREE.Box3().setFromObject(lot).max.y+.40;
       if(builtId===site.id&&status.owned){
-        const body=lot.getObjectByName('site_development');
+        const expanded=old&&(old.userData.siteStatus.expansionStage!==(status.expansionStage||0)||!!old.userData.siteStatus.expansionJob!==!!status.expansionJob);
+        const body=expanded?lot.getObjectByName('branch_expansion'):lot.getObjectByName('site_development');
         if(body)this.animateConstruction(body,new THREE.Vector3(site.x,.18,site.z),true);
       }
     }
@@ -997,12 +999,12 @@ export class SceneManager {
     }
     for(const lot of this.cityEstateMap.values()){
       const site=lot.userData.citySite,s=lot.userData.siteStatus;
-      if(s.active&&this.districtKind!=='city')continue;
+      if(s.active&&this.districtKind!=='city'&&selected!==site.id)continue;
       const nextCafe=site.kind==='cafes'&&site.index===Math.max(state.locationIndex||0,state.highestLocationIndex||0)+1;
       if(!s.owned&&!future&&!nextCafe&&selected!==site.id)continue;
       const pos=new THREE.Vector3(site.x,lot.userData.labelTop||1.8,site.z);
       const projection=this.projectToScreen(pos);
-      const caption=s.owned?(site.kind==='factories'?'MY FACTORY · LV '+s.level:site.kind==='properties'?'MY PROPERTY':s.active?'MY CAFE · ACTIVE':'MY CAFE · OPERATING'):(nextCafe?'NEXT CAFE':'FUTURE PLOT');
+      const caption=s.owned?(site.kind==='factories'?'MY FACTORY · LV '+s.level:site.kind==='properties'?'MY PROPERTY':s.expansionJob?'UNDER CONSTRUCTION':s.active?'MY CAFE · ACTIVE':s.expansionStage?'MY CAFE · EXPANDED':'MY CAFE · OPERATING'):(nextCafe?'NEXT CAFE':'FUTURE PLOT');
       result.push({...projection,id:site.id,kind:site.kind,owned:s.owned,name:site.entry.name,caption,priority:selected===site.id?120:s.active?100:s.owned?site.kind==='factories'?90:80:nextCafe?35:20});
     }
     return result;
@@ -1010,7 +1012,9 @@ export class SceneManager {
   focusCitySite(id){
     const lot=this.cityEstateMap?.get(id);
     if(!this.cityFabric||!lot)return false;
-    this.cameraCtrl.focusOn({x:lot.position.x,y:Math.max(3.7,(lot.userData.labelTop||1.8)+1.8),z:lot.position.z},.72);
+    const developing=lot.userData.siteStatus.expansionStage||lot.userData.siteStatus.expansionJob;
+    const height=lot.userData.labelTop||1.8;
+    this.cameraCtrl.focusOn({x:lot.position.x,y:developing?Math.max(1.8,height*.65):Math.max(3.7,height+1.8),z:lot.position.z},developing ? .78 : .72);
     return true;
   }
   citySiteHit(ray){
