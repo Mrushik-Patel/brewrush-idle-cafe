@@ -8,7 +8,7 @@ export class CameraController {
     this.aspect = Math.max(0.4, domElement.clientWidth / Math.max(1, domElement.clientHeight));
 
     this.baseFrustum = this.aspect < 0.8 ? 16.5 : 12.0;
-    this.zoom = 1.0;
+    this.zoom = 1.0;this.homeZoom=1;
     this.streetLayout = false;
     this.districtLayout=false;
     this.cityLayout=false;
@@ -88,7 +88,8 @@ export class CameraController {
     this._applyFrustum();
   }
 
-  setStreetLayout(active,city=false) {
+  setStreetLayout(active,city=false,homeZoom=1) {
+    this.homeZoom=homeZoom;
     this.streetLayout = active;
     this.districtLayout=false;this.cityLayout=city;
     this.minZoom=city?.33:.72;this.maxZoom=city?2.15:1.65;
@@ -102,7 +103,7 @@ export class CameraController {
   }
 
   setDistrictLayout(){
-    this.districtLayout=true;this.streetLayout=true;this.cityLayout=false;this.minZoom=.72;this.maxZoom=1.65;this.panelOpen=false;
+    this.homeZoom=1;this.districtLayout=true;this.streetLayout=true;this.cityLayout=false;this.minZoom=.72;this.maxZoom=1.65;this.panelOpen=false;
     this.camera=this.perspectiveCamera;this.offset.set(18,23,22);
     this.bounds={minX:-12,maxX:12,minZ:-8,maxZ:8};
     this.resize(this.domElement.clientWidth,this.domElement.clientHeight);
@@ -124,7 +125,7 @@ export class CameraController {
 
   reset() {
     this.desiredTarget.set(0, this.districtLayout?1.9:this.streetLayout ? 1.1 : 0.5, this.districtLayout?0:this.streetLayout ? -.18 : .2);
-    this.zoom = 1.0;
+    this.zoom = this.homeZoom||1;
     this._applyFrustum();
   }
 

@@ -33,3 +33,10 @@
 - [ ] Turn starter stock into a broader processing/roasting supply chain and meaningful demand/contracts; add more branch construction stages and logistics routes. Avoid introducing a hard stop to legacy café operations.
 - [x] V9.2: actual stock-consuming daily wholesale contracts, two physical/timed café plot expansions, branch-local customer queue capacity, old-save and visual snapshot compatibility.
 - [ ] V9.3+: deeper roasting/processing routes and branch-specific inventories, expansion of playable venue interiors, seasonal city events and collectible décor. Add social features only after approved public backend and audience/abuse review.
+
+## Owner direction supersession: café-only V10
+- [x] Archive V9.2, preserve saves, retire empire actions/income and keep realistic city backdrop.
+- [x] Persistent 30m/50m/8h/24h structural projects, focused stage/cash gates, original café-only snapshots and independent local player visits.
+- [ ] Deep café gameplay: drink/menu crafting, ingredient inventory with fair recovery, realistic service roles, progressively unlocked bakery menus, VIP orders, reviews and reputation.
+- [ ] More detailed and interactive café interior wings, customization/decor collection and limited daily/seasonal catering. Full Android hardware performance and production audience/privacy review.
+- [ ] Real global network service only after approved separate free hosting.

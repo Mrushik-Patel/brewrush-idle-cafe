@@ -5,7 +5,7 @@ const tokenPattern=/^[0-9a-f]{64}$/;
 export function validCityId(id){return typeof id==='string'&&idPattern.test(id);}
 export function checkedPublicCity(city){
   if(!city||!validCityId(city.id)||!Number.isInteger(city.updatedAt)||city.updatedAt<0||!Number.isInteger(city.cafes)||city.cafes<1||city.cafes>5||!Number.isInteger(city.factories)||city.factories<0||city.factories>4||!Number.isInteger(city.properties)||city.properties<0||city.properties>5)throw Error('Invalid city response.');
-  return {id:city.id,name:'BrewRush City '+city.id.slice(0,8).toUpperCase(),cafes:city.cafes,factories:city.factories,properties:city.properties,updatedAt:city.updatedAt};
+  return {id:city.id,name:'BrewRush Café '+city.id.slice(0,8).toUpperCase(),cafes:city.cafes,factories:city.factories,properties:city.properties,updatedAt:city.updatedAt};
 }
 export class WorldClient {
   constructor({base=WORLD_API_BASE,storage=globalThis.localStorage,fetcher=globalThis.fetch.bind(globalThis)}={}){

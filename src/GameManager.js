@@ -27,6 +27,7 @@ import {cityPreviewState} from './WorldSnapshot.js';
 import {normalizeLogistics,createShipment,receiveShipment,shipmentRequirement,shipmentProgress,STOCK_CAPACITY} from './Logistics.js';
 import {CONTRACTS,contractBoard,contractRequirement,fulfillContract} from './Contracts.js';
 import {EXPANSION_NAMES,expansionStatus,expansionPlan,expansionRequirement,startExpansion,finishExpansion} from './BranchExpansion.js';
+import {CAFE_TIERS,activateCafeFocus,cafeTier,normalizeCafeBuild,cafeBuildRequirement,startCafeBuild,finishCafeBuild,buildTimeLeft} from './CafeDevelopment.js';
 import { NotificationService } from './NotificationService.js';
 import { AnalyticsService } from './AnalyticsService.js';
 import { uiIcon, stationIcon, locationIcon, staffIcon, propertyIcon } from './UiIcons.js';
@@ -39,7 +40,7 @@ const empireMgr = new EmpireManager();
 const notifications = new NotificationService();
 const analytics = new AnalyticsService();
 
-let state = saveMgr.load();
+let state = activateCafeFocus(saveMgr.load());
 empireMgr.ensure(state);
 audio.configure(state.settings);
 let activeEmpireTab = 'properties';
@@ -121,6 +122,7 @@ document.getElementById('btn-ad-cancel').addEventListener('click', () => {
 const sceneMgr = new SceneManager(document.getElementById('canvas-wrap'), (hit) => {
   audio.unlock();
   if(sceneMgr.districtKind==='visit')return;
+  if(hit.type==='city-site'&&state.cafeFocus)return;
   if(hit.type==='city-site'){selectCitySite(hit.id);return;}
   if (hit.type === 'vip') {
     onVipClicked();
@@ -132,9 +134,11 @@ const sceneMgr = new SceneManager(document.getElementById('canvas-wrap'), (hit) 
 });
 
 sceneMgr.setQuality(state.settings.graphics);
+sceneMgr.setVipVisible(false);
 sceneMgr.setLighting(state.settings.lighting);
 sceneMgr.applyLocation(economy.getLocation(state));
 sceneMgr.syncCityEstate(state);
+sceneMgr.syncCafeConstruction(normalizeCafeBuild(state).job);
 
 const stationMgr = new StationManager(sceneMgr, economy);
 const customerMgr = new CustomerManager(sceneMgr);
@@ -259,18 +263,19 @@ function getMissionProgress(m) {
   return 0;
 }
 
+function missionLabel(m){return m.type==='location'?'Develop '+CAFE_TIERS[m.target].name:m.label;}
 function renderObjectiveBanner() {
   const banner = document.getElementById('objective-banner');
   const txt = document.getElementById('objective-text');
   const btn = document.getElementById('objective-claim');
 
   // Check claimable mission first
-  const nextMission = MISSIONS.find((m) => !state.claimedMissions.includes(m.id));
+  const nextMission = MISSIONS.find((m) => !['property_count','factory_count'].includes(m.type)&&!state.claimedMissions.includes(m.id));
   if (nextMission) {
     const prog = getMissionProgress(nextMission);
     if (prog >= nextMission.target) {
       banner.classList.remove('hidden');
-      txt.textContent = `✅ ${nextMission.label}`;
+      txt.textContent = `✅ ${missionLabel(nextMission)}`;
       btn.classList.remove('hidden');
       btn.onclick = () => {
         if(state.claimedMissions.includes(nextMission.id)||getMissionProgress(nextMission)<nextMission.target)return;
@@ -293,7 +298,7 @@ function renderObjectiveBanner() {
   } else if (nextMission) {
     const prog = Math.min(nextMission.target, Math.floor(getMissionProgress(nextMission)));
     banner.classList.remove('hidden');
-    txt.textContent = `🎯 ${nextMission.label} (${formatMoney(prog)}/${formatMoney(nextMission.target)})`;
+    txt.textContent = `🎯 ${missionLabel(nextMission)} (${formatMoney(prog)}/${formatMoney(nextMission.target)})`;
   } else {
     banner.classList.add('hidden');
   }
@@ -303,15 +308,16 @@ function renderObjectiveBanner() {
 
 function renderHud() {
   document.getElementById('hud-cash').textContent = formatMoney(state.cash);
-  document.getElementById('hud-rate').textContent = `+${formatMoney(economy.getAutomatedIncomePerSec(state)+empireMgr.getPassiveEmpireRate(state))}/s`;
+  document.getElementById('hud-rate').textContent = `+${formatMoney(economy.getAutomatedIncomePerSec(state))}/s`;
   document.getElementById('hud-gems').textContent = state.gems;
 
   const loc = economy.getLocation(state);
   const locIcon = document.getElementById('hud-loc-icon');
-  if (locIcon.dataset.location !== loc.id) { locIcon.dataset.location = loc.id; locIcon.innerHTML = locationIcon(loc.id); }
+  if (locIcon.dataset.location !== loc.id) { locIcon.dataset.location = loc.id; locIcon.innerHTML = locationIcon(loc.visualId||loc.id); }
   document.getElementById('hud-loc-name').textContent = loc.name;
   document.getElementById('btn-city-overview').classList.toggle('hidden',!!sceneMgr.districtScene&&sceneMgr.districtKind!=='city');
-  document.getElementById('cozy-lighting-setting').classList.toggle('hidden',loc.id!=='cozy_cafe');
+  document.getElementById('cozy-lighting-setting').classList.toggle('hidden',cafeTier(state)===0);
+  renderCafeBuildHud();
   document.getElementById('hud-level').textContent = `Lv ${state.level}`;
   const need = state.level * 120;
   document.getElementById('hud-xp-fill').style.width = `${Math.min(100, (state.xp / need) * 100)}%`;
@@ -341,11 +347,52 @@ function sheetSignature() {
   });
   if (activeTab === 'staff') data = STAFF_DEFS.map(d=>[state.staff[d.id]||0,canAfford(economy.getStaffCost(d,state.staff[d.id]||0)),economy.getStaffRequirement(d,state.staff[d.id]||0,state)]);
   if (activeTab === 'upgrades') data = UPGRADE_DEFS.map(d=>[state.upgrades[d.id]||0,canAfford(economy.getUpgradeCost(d,state.upgrades[d.id]||0)),economy.getUpgradeRequirement(d,state.upgrades[d.id]||0,state)]);
+  if (activeTab === 'build') {const j=normalizeCafeBuild(state).job;data=[cafeTier(state),j?.target,j?Math.ceil(buildTimeLeft(j)/1000):null,...CAFE_TIERS.map((p,i)=>cafeBuildRequirement(state,i))];}
   if (activeTab === 'cities') data = [state.locationIndex,highestOpenedLocation(state),...LOCATIONS.map((loc,idx)=>[canAfford(loc.unlockCost),economy.getCityRequirement(state,idx),canManageCafe(state,idx)])];
   if (activeTab === 'shop') data = [state.gems,state.noAds];
   return JSON.stringify([activeTab,bulkMode,data]);
 }
 
+function renderCafeBuildPanel(wrap){
+ const current=cafeTier(state),job=normalizeCafeBuild(state).job;
+ const info=document.createElement('div');info.className='cafe-build-intro';
+ info.textContent='Build in real time. Keep serving while construction runs, or return later. No gems or ads required.';
+ wrap.append(info);
+ for(let i=0;i<CAFE_TIERS.length;i++){
+  const plan=CAFE_TIERS[i],card=document.createElement('div');card.className='row-card cafe-build-row';card.dataset.cafeTier=i;
+  const details=document.createElement('div');details.className='row-info';
+  const title=document.createElement('h4');title.textContent='Stage '+(i+1)+' · '+plan.name;
+  const description=document.createElement('p');description.textContent=plan.description;
+  const meta=document.createElement('p');meta.className='cafe-build-meta';
+  const button=document.createElement('button');button.className='btn btn-amber';
+  if(i<=current){meta.textContent=i===current?'Current café':'Completed';button.textContent=i===current?'ACTIVE':'BUILT';button.className='btn btn-sage';button.disabled=true;}
+  else if(job?.target===i){meta.textContent='Under construction · '+formatDuration(buildTimeLeft(job)/1000)+' left';button.textContent='Building';button.disabled=true;
+    const progress=document.createElement('div');progress.className='cafe-build-meter';const fill=document.createElement('i');fill.style.width=Math.max(0,Math.min(100,(1-buildTimeLeft(job)/plan.duration)*100))+'%';progress.append(fill);details.append(title,description,meta,progress);
+  }else{const req=cafeBuildRequirement(state,i);meta.textContent='$'+formatMoney(plan.cost)+' · '+formatDuration(plan.duration/1000)+(req?' · '+req:' · Ready to construct');button.textContent='Build';button.disabled=!!req;button.onclick=()=>beginCafeDevelopment(i);}
+  if(!details.firstChild)details.append(title,description,meta);card.append(details,button);wrap.append(card);
+ }
+}
+function beginCafeDevelopment(target){
+ const next=startCafeBuild(state,target,Date.now());if(!next){showToast(cafeBuildRequirement(state,target)||'Construction unavailable');return;}
+ if(!saveMgr.save(next)){showToast('Save failed. You were not charged.');return;}
+ state=next;sceneMgr.syncCafeConstruction(state.cafeDevelopment.job);audio.playUnlock();showToast('Construction started · '+CAFE_TIERS[target].name);lastSheetSignature=null;renderAll();
+}
+let cafeBuildRetry=0;
+function tickCafeDevelopment(now){
+ if(now<cafeBuildRetry||sceneMgr.districtKind==='visit')return;
+ const next=finishCafeBuild(state,now);if(!next)return;
+ if(!saveMgr.save(next)){cafeBuildRetry=now+1000;return;}
+ state=next;customerMgr.clear();stationMgr.resetRuntime();sceneMgr.applyLocation(economy.getLocation(state));
+ stationMgr.syncWithState(state);staffMgr.syncWithState(state);sceneMgr.syncUpgrades(state.upgrades);sceneMgr.syncCafeConstruction(null);
+ audio.playUnlock();showToast(CAFE_TIERS[cafeTier(state)].name+' construction complete!');lastSheetSignature=null;renderAll();
+}
+function renderCafeBuildHud(){
+ const job=normalizeCafeBuild(state).job,bar=document.getElementById('cafe-build-hud');
+ bar.classList.toggle('hidden',!job||activeTab==='build'||sceneMgr.districtKind==='visit');if(!job)return;
+ document.getElementById('cafe-build-hud-name').textContent='Building '+CAFE_TIERS[job.target].name;
+ document.getElementById('cafe-build-hud-time').textContent=formatDuration(buildTimeLeft(job)/1000)+' left';
+ document.getElementById('cafe-build-hud-fill').style.width=Math.max(0,Math.min(100,(1-buildTimeLeft(job)/CAFE_TIERS[job.target].duration)*100))+'%';
+}
 function renderSheetContent() {
   const wrap = document.getElementById('sheet-content');
   const bulkEl = document.getElementById('bulk-toggle');
@@ -355,10 +402,10 @@ function renderSheetContent() {
   lastSheetSignature = signature;
 
   bulkEl.classList.toggle('hidden', activeTab !== 'stations');
-  document.getElementById('sheet-title').textContent = activeTab.charAt(0).toUpperCase() + activeTab.slice(1);
+  document.getElementById('sheet-title').textContent = activeTab==='build'?'Develop café':activeTab.charAt(0).toUpperCase() + activeTab.slice(1);
   const buildNext=(state.locationIndex===1?[2,5,10,18,25,40,45,50,55,60]:[2,5,10,18,25,40,60,85]).find(n=>n>(state.stations.espresso||0));
-  document.getElementById('sheet-subtitle').textContent = ({stations:buildNext?'Next construction: Espresso Lv '+buildNext:'Fully developed equipment',staff:'Build your café team',upgrades:'Improve your café',cities:'Your café network · build & manage',shop:'Optional rewards & boosts'})[activeTab] || '';
-  wrap.innerHTML = '';
+  document.getElementById('sheet-subtitle').textContent = ({stations:buildNext?'Next construction: Espresso Lv '+buildNext:'Fully developed equipment',staff:'Build your café team',upgrades:'Improve your café',cities:'Your café network · build & manage',build:'One café · gradual development',shop:'Optional rewards & boosts'})[activeTab] || '';
+  const previousScroll=wrap.scrollTop;wrap.innerHTML = '';
 
   if (activeTab === 'stations') {
     STATIONS.forEach((st) => {
@@ -474,6 +521,8 @@ function renderSheetContent() {
       };
       wrap.appendChild(card);
     });
+  } else if (activeTab === 'build') {
+    renderCafeBuildPanel(wrap);wrap.scrollTop=previousScroll;
   } else if (activeTab === 'cities') {
     const highest=highestOpenedLocation(state);
     LOCATIONS.forEach((loc,idx)=>{
@@ -507,14 +556,14 @@ function renderSheetContent() {
       { icon: 'boost', title: 'Golden Hour', desc: '30m 2× Profit (20 ◆)', btn: '20 ◆', cls: 'btn-gem', fn: () => {
         if (state.gems < 20) return showToast('Not enough Gems');
         state.gems -= 20;
-        state.boosts.profitEnd = Math.max(Date.now(), state.boosts.profitEnd) + 30 * 60 * 1000;
+        state.boosts.profitEnd = Math.min(Date.now()+60*60000,Math.max(Date.now(), state.boosts.profitEnd) + 30 * 60000);
         audio.playBoost(); showToast('2× Profit extended!'); saveMgr.save(state); renderAll();
       }},
       { icon: 'shield', title: 'Remove Forced Ads', desc: 'DEV mock purchase ($2.99)', btn: state.noAds ? 'Owned' : '$2.99', cls: 'btn-sage', disabled: state.noAds, fn: () => {
         purchases.purchase('remove_ads', () => { state.noAds = true; audio.playUnlock(); showToast('Mock purchase complete'); saveMgr.save(state); renderAll(); });
       }},
     ];
-    items.forEach((it) => {
+    items.filter(it=>it.title!=='Remove Forced Ads').forEach((it) => {
       const card = document.createElement('div');
       card.className = 'row-card';
       card.innerHTML = `<div class="row-left"><div class="row-icon">${uiIcon(it.icon)}</div><div class="row-info"><h4>${it.title}</h4><p>${it.desc}</p></div></div><button class="btn ${it.cls}" ${it.disabled ? 'disabled' : ''}>${it.btn}</button>`;
@@ -535,10 +584,9 @@ function closeCityDirectory(){
 function openCityDirectory(tab='cafes'){
   deliveryFollow=false;
   closeCitySite();closeManagementDrawer();
-  if(!sceneMgr.cityFabric)openBusinessMap();
-  if(!sceneMgr.cityFabric)return;
-  cityDirectoryTab=tab;cityDirectoryOpen=true;cityDirectorySignature='';
-  sceneMgr.cameraCtrl.reset();sceneMgr.cameraCtrl.zoom=.36;sceneMgr.cameraCtrl._applyFrustum();
+  if(tab!=='world')return;
+  cityDirectoryTab='world';cityDirectoryOpen=true;cityDirectorySignature='';
+  sceneMgr.cameraCtrl.reset();
   sceneMgr.cameraCtrl.setPanelOpen(true);
   document.getElementById('city-directory').classList.remove('hidden');
   document.getElementById('btn-city-overview').setAttribute('aria-expanded','true');
@@ -550,11 +598,12 @@ function returnFromCityDirectory(){
 }
 function renderCityDirectory(){
   if(!cityDirectoryOpen)return;
+  if(state.cafeFocus)cityDirectoryTab='world';
   const directory=document.getElementById('city-directory');
   directory.classList.toggle('world-mode',cityDirectoryTab==='world');
   directory.classList.toggle('contract-mode',cityDirectoryTab==='contracts');
   if(cityDirectoryTab==='world'){
-    document.getElementById('city-directory-summary').textContent='Visit real shared cities';
+    document.getElementById('city-directory-summary').textContent='Visit real player cafés';
     document.querySelectorAll('[data-city-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.cityTab==='world');b.setAttribute('aria-pressed',String(b.dataset.cityTab==='world'));});
     const list=document.getElementById('city-directory-list');
     if(worldDirectory.container!==list){cityDirectorySignature='world';worldDirectory.mount(list);}
@@ -624,6 +673,7 @@ document.getElementById('city-show-future').onchange=e=>{showFutureCityLots=e.ta
 function syncCityLabels(now){
   if(now-lastCityLabelAt<65)return;lastCityLabelAt=now;
   const layer=document.getElementById('city-label-layer');
+  if(state.cafeFocus){layer.classList.add('hidden');return;}
   const visiting=sceneMgr.districtKind==='visit';
   if((!sceneMgr.cityFabric&&!visiting)||document.querySelector('.modal:not(.hidden)')||activeTab){layer.classList.add('hidden');return;}
   layer.classList.remove('hidden');
@@ -660,26 +710,14 @@ function syncCityLabels(now){
 }
 
 function openWorldVisit({city,snapshot}){
-  deliveryFollow=false;
-  const preview=cityPreviewState(snapshot);
-  closeCitySite();closeManagementDrawer();
-  sceneMgr.enterWorldVisit(preview);selectedVisitSite=null;
-  document.body.classList.remove('city-map-view');
-  document.body.classList.add('district-view','world-visit');
-  document.getElementById('district-name').textContent=city.name+' · Visiting';
-  document.getElementById('btn-return-cafe').textContent='Return home';
-  document.getElementById('district-bar').classList.remove('hidden');
-  const overview=document.getElementById('world-visit-summary');
-  overview.textContent=city.cafes+' cafés · '+city.factories+' factories · '+city.properties+' properties · Read-only snapshot';
-  overview.classList.remove('hidden');
-  document.getElementById('world-visit-sites').replaceChildren();
-  for(const lot of sceneMgr.visitEstateMap.values()){
-    const site=lot.userData.citySite;if(!lot.userData.siteStatus.owned)continue;
-    const b=document.createElement('button');b.className='btn btn-cream';b.textContent=site.entry.name;b.onclick=()=>inspectVisitSite(site.id);
-    document.getElementById('world-visit-sites').append(b);
-  }
-  document.getElementById('world-visit-sites').classList.remove('hidden');
-  renderAll();
+ const preview=cityPreviewState(snapshot);
+ closeCitySite();closeManagementDrawer();
+ sceneMgr.enterCafeVisit(preview);
+ document.body.classList.remove('city-map-view');document.body.classList.add('district-view','world-visit');
+ document.getElementById('district-name').textContent=city.name+' · Visiting';
+ document.getElementById('btn-return-cafe').textContent='Return home';document.getElementById('district-bar').classList.remove('hidden');
+ const overview=document.getElementById('world-visit-summary');overview.textContent=CAFE_TIERS[preview.locationIndex].name+' · Espresso Lv '+(preview.stations.espresso||1)+' · Read-only visit';overview.classList.remove('hidden');
+ document.getElementById('world-visit-sites').classList.add('hidden');renderAll();
 }
 function inspectVisitSite(id){
   const lot=sceneMgr.visitEstateMap?.get(id);if(!sceneMgr.focusVisitSite(id)||!lot)return;
@@ -703,6 +741,7 @@ function closeManagementDrawer(){
   sceneMgr.cameraCtrl.setPanelOpen(false);
 }
 function changeManagedCafe(index,build=false){
+  if(state.cafeFocus)return false;
   const next={...state};
   if(!switchCafe(next,economy,index,{build})){showToast('This café is not ready to manage yet');return false;}
   if(!saveMgr.save(next)){showToast('Save failed. Café progress kept.');return false;}
@@ -744,6 +783,7 @@ function renderContracts(){
  list.scrollTop=scroll;
 }
 function completeContract(id){
+ if(state.cafeFocus)return;
  if(sceneMgr.districtKind==='visit')return;
  const next=fulfillContract(state,id,Date.now());if(!next){showToast(contractRequirement(state,id)||'Contract unavailable');return;}
  if(!saveMgr.save(next)){showToast('Save failed. Stock and cash unchanged.');return;}
@@ -769,6 +809,7 @@ function renderSiteExpansion(site,status){
  }
 }
 function buildExpansion(index){
+ if(state.cafeFocus)return;
  if(sceneMgr.districtKind==='visit')return;
  const next=startExpansion(state,index,Date.now());if(!next){showToast(expansionRequirement(state,index)||'Cannot build');return;}
  if(!saveMgr.save(next)){showToast('Save failed. Construction not charged.');return;}
@@ -798,6 +839,7 @@ function renderSiteLogistics(site,status){
   btn.onclick=()=>job?followShipment():dispatchShipment();
 }
 function dispatchShipment(){
+  if(state.cafeFocus)return;
   const logistics=createShipment(state,Date.now());
   if(!logistics){showToast(shipmentRequirement(state)||'Shipment unavailable');return;}
   const next={...state,logistics};
@@ -881,6 +923,7 @@ function renderSelectedCitySite(){
   renderSiteExpansion(site,s);
 }
 function openBusinessMap(builtId=null){
+  if(state.cafeFocus)return;
   if(!sceneMgr.cityFabric){
     closeManagementDrawer();sceneMgr.enterCityOverview(state,builtId);
     document.body.classList.add('district-view','city-map-view');
@@ -889,6 +932,7 @@ function openBusinessMap(builtId=null){
   }else sceneMgr.syncCityEstate(state,builtId);
 }
 function selectCitySite(id,{focus=true}={}){
+  if(state.cafeFocus)return false;
   deliveryFollow=false;
   if(!CITY_SITES.some(s=>s.id===id))return false;
   if(!sceneMgr.cityFabric)openBusinessMap();
@@ -898,6 +942,7 @@ function selectCitySite(id,{focus=true}={}){
   document.getElementById('city-site-card').classList.remove('hidden');renderSelectedCitySite();return true;
 }
 function purchaseCityAsset(kind,id){
+  if(state.cafeFocus)return false;
   const cash=state.cash,empire=JSON.parse(JSON.stringify(empireMgr.ensure(state)));
   const result=kind==='factories'?empireMgr.upgradeFacility(state,id):empireMgr.buyProperty(state,id);
   if(!result)return false;
@@ -1027,6 +1072,7 @@ document.querySelectorAll('.nav-btn').forEach((btn) => {
       return;
     }
     activeTab = tab;
+    document.getElementById('sheet-content').scrollTop=0;
     lastSheetSignature = null;
     sceneMgr.cameraCtrl.setPanelOpen(true);
     document.querySelectorAll('.nav-btn').forEach((b) => { b.classList.remove('active'); b.setAttribute('aria-expanded','false'); });
@@ -1037,6 +1083,7 @@ document.querySelectorAll('.nav-btn').forEach((btn) => {
   });
 });
 
+document.getElementById('cafe-build-hud').onclick=()=>document.querySelector('[data-tab=build]').click();
 document.getElementById('sheet-close').addEventListener('click', () => {
   activeTab = null;
   lastSheetSignature = null;
@@ -1072,7 +1119,7 @@ if(document.fullscreenEnabled && document.documentElement.requestFullscreen){
 }
 
 document.getElementById('btn-city-overview').addEventListener('click', () => {
-  audio.playClick();if(cityDirectoryOpen)closeCityDirectory();else openCityDirectory('cafes');
+  audio.playClick();if(cityDirectoryOpen)closeCityDirectory();else openCityDirectory('world');
 });
 document.getElementById('btn-cam-reset').addEventListener('click', () => {
   deliveryFollow=false;
@@ -1114,9 +1161,10 @@ document.getElementById('btn-boost-rush').addEventListener('click', () => {
 });
 
 // Daily Reward
+function cafeDailyReward(index){const r=DAILY_REWARDS[index];return {...r,cash:Math.min(r.cash,[250,650,1200,2000,3500][cafeTier(state)])};}
 function openDailyModal() {
   const dayIdx = ((state.daily.streak - 1) % DAILY_REWARDS.length);
-  const r = DAILY_REWARDS[dayIdx];
+  const r = cafeDailyReward(dayIdx);
   document.getElementById('daily-desc').textContent = `Day ${r.day} Streak Bonus`;
   document.getElementById('daily-reward-text').textContent = `+$${formatMoney(r.cash)} · +${r.gems} ◆`;
   document.getElementById('modal-daily').classList.remove('hidden');
@@ -1130,12 +1178,12 @@ document.getElementById('btn-daily-close').addEventListener('click', () => {
 });
 document.getElementById('btn-daily-claim').addEventListener('click', () => {
   const today = new Date().toISOString().slice(0, 10);
-  if (state.daily.lastClaimDay === today) {
+  if (state.daily.lastClaimDay >= today) {
     showToast('Already claimed today!');
     document.getElementById('modal-daily').classList.add('hidden');
     return;
   }
-  const r = DAILY_REWARDS[(state.daily.streak - 1) % DAILY_REWARDS.length];
+  const r = cafeDailyReward((state.daily.streak - 1) % DAILY_REWARDS.length);
   state.cash += r.cash;
   state.gems += r.gems;
   state.daily.lastClaimDay = today;
@@ -1218,7 +1266,7 @@ document.querySelectorAll('[data-lighting]').forEach(b=>{
 });
 document.getElementById('btn-reset-save').addEventListener('click', () => {
   if (!window.confirm('Reset all café progress on this device? This cannot be undone.')) return;
-  state = saveMgr.reset();deliveryFollow=false;deliveryHidden=false;
+  state = activateCafeFocus(saveMgr.reset());deliveryFollow=false;deliveryHidden=false;
   closeCitySite();closeCityDirectory();
   sceneMgr.setLighting(state.settings.lighting);
   customerMgr.clear();
@@ -1251,10 +1299,7 @@ function loop(now) {
 
   const autoBrew = (state.staff.barista || 0) > 0;
   const speedMult = economy.getGlobalSpeedMult(state);
-  const empirePassive = empireMgr.getPassiveEmpireRate(state);
-  if (empirePassive > 0) state.cash += empirePassive * dt;
-
-  state.cash += economy.getPreviousPassiveRate(state)*dt;
+  // Only this café earns revenue. Archived factories and properties are dormant.
 
   stationMgr.update(dt, state, autoBrew, (st, customerId) => {
     audio.playBell();
@@ -1263,12 +1308,11 @@ function loop(now) {
 
   customerMgr.update(dt, state, economy.getMaxQueue(state), speedMult, stationMgr);
   staffMgr.update(dt, state, speedMult);
-  tickLogistics(Date.now());
-  tickExpansion(Date.now());
+  tickCafeDevelopment(Date.now());
   sceneMgr.update(dt);
   syncOverlays();syncCityLabels(now);
 
-  if (!vipActive&&sceneMgr.districtKind!=='visit') {
+  if (!state.cafeFocus&&!vipActive&&sceneMgr.districtKind!=='visit') {
     vipTimer -= dt;
     if (vipTimer <= 0 && Date.now()>=(state.vipRewardAvailableAt||0)) {
       vipActive = true;
@@ -1309,13 +1353,14 @@ function returnToCafe(){
   document.getElementById('btn-return-cafe').textContent='Return to Café';
   document.body.classList.remove('district-view','city-map-view');
   document.getElementById('district-bar').classList.add('hidden');
-  renderAll();
+  tickCafeDevelopment(Date.now());renderAll();
 }
 document.getElementById('btn-return-cafe').addEventListener('click',returnToCafe);
 
 // ---------- BrewRush V6: Empire View Controller ----------
 
 function renderEmpireView() {
+  if(state.cafeFocus)return;
   const wrap = document.getElementById('empire-content');
   if (!wrap) return;
   wrap.innerHTML = '';
@@ -1456,6 +1501,7 @@ function renderEmpireView() {
 }
 
 document.getElementById('btn-empire').addEventListener('click', () => {
+  if(state.cafeFocus)return;
   closeCitySite();closeCityDirectory();
   audio.playClick();
   document.getElementById('modal-empire').classList.remove('hidden');

@@ -1,4 +1,5 @@
 import {walkSurfaceHeight} from './PedestrianGround.js';
+import {createCafeWorks} from './CafeArchitectureGrowth.js';
 import * as THREE from 'three';
 import { STATIONS, GRAPHICS_PRESETS, LOCATIONS } from './config.js';
 import { CameraController } from './CameraController.js';
@@ -934,7 +935,7 @@ export class SceneManager {
   }
 
   syncCityEstate(state,builtId=null) {
-    if(!this.cityFabric)return false;
+    if(state.cafeFocus||!this.cityFabric)return false;
     if(!this.cityEstateRoot||this.cityEstateRoot.parent!==this.cityFabric){
       this.cityEstateRoot=new THREE.Group();this.cityEstateRoot.name='owned_city_estate';
       this.cityFabric.add(this.cityEstateRoot);this.cityEstateMap=new Map();
@@ -1079,6 +1080,25 @@ export class SceneManager {
     // Snap the initial visit target, avoiding the long pan across the map.
     this.cameraCtrl.target.copy(this.cameraCtrl.desiredTarget);this.cameraCtrl._updateCameraPos();
   }
+  enterCafeVisit(preview){
+    this.exitDistrict(false);
+    const scene=new THREE.Scene();scene.background=this.streetSky||new THREE.Color(0xb8d6e8);
+    scene.environment=this.urbanProbe||this.streetReflection;scene.environmentIntensity=.65;scene.fog=new THREE.Fog(0xa7bcc8,35,105);
+    scene.add(new THREE.HemisphereLight(0xd1eaff,0xa7a59b,.82));
+    const sun=new THREE.DirectionalLight(0xfff3df,2.2);sun.position.set(-10,16,11);sun.castShadow=this.quality!=='low';sun.shadow.mapSize.set(1024,1024);sun.shadow.normalBias=.015;scene.add(sun,sun.target);
+    const tier=preview.locationIndex||0,next=tier?buildDetailedLocation('cozy_cafe',tier):buildStreetCartScene();
+    const root=next.root;root.add(buildCityFabric({cozy:tier>0,decorative:true}));scene.add(root);
+    for(const st of STATIONS){
+      const lvl=preview.stations?.[st.id]||0;if(!lvl)continue;
+      const {group,hitBox}=buildStreetStation(st,makeTakeawayCup);finishDetailedStation(group,tier?'cozy_cafe':'street_cart');
+      hitBox.removeFromParent();hitBox.geometry?.dispose();
+      group.userData.lockPad.visible=false;group.userData.readyCup.visible=false;group.userData.tier2.visible=lvl>=10;group.userData.crown.visible=lvl>=25;root.add(group);
+    }
+    for(const group of next.kioskMilestones||[])group.visible=(preview.stations?.espresso||0)>=group.userData.upgradeThreshold;
+    for(const [type,groups] of Object.entries(next.upgradeGroups||{}))for(const group of groups)group.visible=(preview.upgrades?.[type]||0)>=group.userData.upgradeThreshold;
+    this.districtScene=scene;this.districtRoot=root;this.districtSun=sun;this.districtKind='visit';this.visitEstateMap=new Map();
+    this.cameraCtrl.setStreetLayout(true,true,tier>=4?.70:tier>=2?.81:tier===1?.91:1);
+  }
   focusVisitSite(id){
     const lot=this.visitEstateMap?.get(id);if(this.districtKind!=='visit'||!lot||!lot.userData.siteStatus.owned)return false;
     this.cameraCtrl.focusOn({x:lot.position.x,y:Math.max(3.7,lot.userData.labelTop+1.8),z:lot.position.z},.65);
@@ -1115,15 +1135,16 @@ export class SceneManager {
     this.districtScene=null;this.districtRoot=null;this.districtSun=null;this.districtKind=null;this.districtBuild=null;
     if(wasVisit)this.visitEstateMap=null;
     if(wasCity){this.cityFabric=null;this.cityEstateRoot=null;this.cityEstateMap=null;for(const [g,a] of this.constructionAnimations)if(g.userData.modelDisposed)this.constructionAnimations.delete(g);}
-    if(resetCamera)this.cameraCtrl.setStreetLayout(true,!!this.cityFabric);
+    if(resetCamera)this.cameraCtrl.setStreetLayout(true,!!this.cityFabric,this.homeCafeZoom||1);
   }
 
   applyLocation(loc) {
     this.exitDistrict(false);
-    const street=loc.id==='street_cart';
+    const visualId=loc.visualId||loc.id,focused=Number.isInteger(loc.focusTier),key=visualId+':'+(focused?loc.focusTier:'legacy');
+    const street=visualId==='street_cart';
     this.isStreet=street;
     this.usesDetailedWorld=true;
-    if(this.activeLocationId!==loc.id || !this.locationGroup){
+    if(this.activeLocationKey!==key || !this.locationGroup){
       // Finish in-flight construction and remove temporary effects before
       // disposing the old scene. Shared texture/material caches survive.
       for(const [group,a] of this.constructionAnimations){
@@ -1137,40 +1158,45 @@ export class SceneManager {
         this.scene.remove(this.locationGroup);
         this.disposeWorld(this.locationGroup);
       }
-      const next=street?buildStreetCartScene():buildDetailedLocation(loc.id);
+      const next=street?buildStreetCartScene():buildDetailedLocation(visualId,focused?loc.focusTier:1);
       this.locationGroup=next.root;
       this.cityEstateRoot=null;this.cityEstateMap=null;
-      this.cityFabric=(street||loc.id==='cozy_cafe')?buildCityFabric({cozy:!street}):null;
+      this.cityFabric=(focused||street||visualId==='cozy_cafe')?buildCityFabric({cozy:!street,decorative:focused}):null;
       if(this.cityFabric)this.locationGroup.add(this.cityFabric);
       this.streetCar=next.car;
       this.streetUpgradeGroups=next.upgradeGroups;
       this.kioskMilestones=next.kioskMilestones;
-      this.activeLocationId=loc.id;this.pedestrianRevision=(this.pedestrianRevision||0)+1;
+      this.activeLocationId=visualId;this.activeLocationKey=key;this.cafeWorks=null;this.pedestrianRevision=(this.pedestrianRevision||0)+1;
       this.scene.add(next.root);
     }
     this.scene.background=this.streetSky||new THREE.Color(loc.skyColor);
     this.scene.environment=this._worldProbe();
-    this.scene.environmentIntensity=loc.id==='airport_lounge'?.64:.63;
+    this.scene.environmentIntensity=visualId==='airport_lounge'?.64:.63;
     this.scene.backgroundIntensity=1;
-    this.scene.fog=new THREE.Fog(loc.id==='rooftop_cafe'?0xb9b5ad:0xa7bcc8,35,82);
+    this.scene.fog=new THREE.Fog(visualId==='rooftop_cafe'?0xb9b5ad:0xa7bcc8,35,82);
     this.syncWorldGraphics();
-    this.hemi.color.setHex(0xd1eaff);this.hemi.groundColor.setHex(0xa7a59b);this.hemi.intensity=loc.id==='airport_lounge'?.64:.75;
-    this.sunLight.color.setHex(loc.id==='rooftop_cafe'?0xffd5ac:0xfff0d9);
-    this.sunLight.intensity=loc.id==='airport_lounge'?1.85:2.35;
+    this.hemi.color.setHex(0xd1eaff);this.hemi.groundColor.setHex(0xa7a59b);this.hemi.intensity=visualId==='airport_lounge'?.64:.75;
+    this.sunLight.color.setHex(visualId==='rooftop_cafe'?0xffd5ac:0xfff0d9);
+    this.sunLight.intensity=visualId==='airport_lounge'?1.85:2.35;
     this.sunLight.position.set(-10,16,11);
     this.sunLight.target.position.set(0,0,0);
     Object.assign(this.sunLight.shadow.camera,{left:-12,right:12,top:12,bottom:-12});this.sunLight.shadow.camera.updateProjectionMatrix();
     this.sunLight.shadow.normalBias=.013;
-    this.renderer.toneMappingExposure=loc.id==='airport_lounge'?1.02:1.06;
+    this.renderer.toneMappingExposure=visualId==='airport_lounge'?1.02:1.06;
     this.stationMeshes=this.streetStations;this.stationHitTargets=this.streetHitTargets;
-    for(const g of this.stationMeshes.values())finishDetailedStation(g,loc.id);
-    this.cameraCtrl.setStreetLayout(true,!!this.cityFabric);
+    for(const g of this.stationMeshes.values())finishDetailedStation(g,visualId);
+    this.homeCafeZoom=focused?(loc.focusTier>=4?.70:loc.focusTier>=2?.81:loc.focusTier===1?.91:1):1;
+    this.cameraCtrl.setStreetLayout(true,!!this.cityFabric,this.homeCafeZoom);
     // The same front service lane is preserved for compatibility with saved
     // stations and the current queue simulation; no agents walk into scenery.
     for(const walker of this.ambientPedestrians)walker.mesh.visible=true;
   }
 
 
+  syncCafeConstruction(job){
+    if(this.cafeWorks&&(!job||this.cafeWorks.userData.target!==job.target)){this.cafeWorks.removeFromParent();this.disposeWorld(this.cafeWorks);this.cafeWorks=null;this.pedestrianRevision=(this.pedestrianRevision||0)+1;}
+    if(job&&!this.cafeWorks&&this.locationGroup){this.cafeWorks=createCafeWorks(job.target);this.locationGroup.add(this.cafeWorks);this.pedestrianRevision=(this.pedestrianRevision||0)+1;}
+  }
   getWalkSurface(x,z){return walkSurfaceHeight(this.activeLocationId,x,z);}
   groundCharacter(mesh){groundSkinnedGuest(mesh,this.getWalkSurface(mesh.position.x,mesh.position.z));}
   getDiningOptions(){
@@ -1385,7 +1411,7 @@ export class SceneManager {
     this.clock += dt;
     this.cameraCtrl.update(dt);
     if(!this.districtScene)this._updateCozyLighting(dt);
-    const shownCity=this.districtKind==='visit'?this.districtRoot:this.cityFabric;
+    const shownCity=this.districtKind==='visit'?(this.districtRoot?.getObjectByName('continuous_city')||this.districtRoot):this.cityFabric;
     if(shownCity){
       tickCityFabric(shownCity,dt,this.cameraCtrl);
       const t=this.cameraCtrl.target;

@@ -152,7 +152,7 @@ function block(root,k,{x,z,w,d,style,seed,park=false}){
   }
   batchStreetScenery(g,new Set());
 }
-export function buildCityFabric({cozy=false,overview=false}={}){
+export function buildCityFabric({cozy=false,overview=false,decorative=false}={}){
   const root=new THREE.Group(),k=kit();root.name='continuous_city';root.userData.cityBounds=WORLD;
   // This base extends below the existing playable block, never above it.
   k.box(root,170,.30,154,0,-.39,0,streetMaterial('lawn'),false);
@@ -173,8 +173,8 @@ export function buildCityFabric({cozy=false,overview=false}={}){
   }
   // Light commercial access drives between the factory loading bay, existing
   // arterial and the Cozy registry branch. Trucks do not traverse lawns.
-  k.box(streets,1.65,.04,3.85,-39.8,.14,-26.67,streetMaterial('asphalt'),false);
-  k.box(streets,1.25,.04,1.65,-28.30,.14,-10.3,streetMaterial('asphalt'),false);
+  if(!decorative){k.box(streets,1.65,.04,3.85,-39.8,.14,-26.67,streetMaterial('asphalt'),false);
+  k.box(streets,1.25,.04,1.65,-28.30,.14,-10.3,streetMaterial('asphalt'),false);}
   batchStreetScenery(streets,new Set());
   let count=0;
   // Every named block is independently render-culled. Leave the central cafe
@@ -190,7 +190,7 @@ export function buildCityFabric({cozy=false,overview=false}={}){
       continue;
     }
     if(w<6||d<5)continue;
-    if(RESERVED_BLOCKS.has(i+':'+j)){
+    if(RESERVED_BLOCKS.has(i+':'+j)&&!decorative){
       // Existing road-bounded plot, not an expanded map. Landscape buffer
       // keeps all future construction clear of lanes and surrounding houses.
       const plot=new THREE.Group();plot.name='business_land';root.add(plot);

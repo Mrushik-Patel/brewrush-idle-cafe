@@ -1,10 +1,11 @@
 import { STATIONS, STAFF_DEFS, UPGRADE_DEFS, LOCATIONS, MILESTONES } from './config.js';
 import {highestOpenedLocation,getSavedCafePassiveRate} from './BusinessPortfolio.js';
 import {expansionStatus} from './BranchExpansion.js';
+import {focusedLocation,cafeTier} from './CafeDevelopment.js';
 
 export class EconomyManager {
   getLocation(state) {
-    return LOCATIONS[state.locationIndex] || LOCATIONS[0];
+    return state.cafeFocus?focusedLocation(state):(LOCATIONS[state.locationIndex] || LOCATIONS[0]);
   }
 
   getMilestoneMultiplier(level) {
@@ -77,7 +78,8 @@ export class EconomyManager {
     if (lvl <= 0) return 0;
     const n=Math.max(0,Math.min(250,lvl-1));
     const base = station.basePrice * (1+.072*n/(1+.028*n));
-    return Math.max(1, base * this.getMilestoneMultiplier(lvl) * this.getGlobalProfitMult(state));
+    const price=base * this.getMilestoneMultiplier(lvl) * this.getGlobalProfitMult(state);
+    return Math.max(1,state.cafeFocus?Math.min(price,[60,90,140,215,320][cafeTier(state)]):price);
   }
 
   getStationPrepTime(station, state) {
@@ -101,7 +103,7 @@ export class EconomyManager {
   }
 
   getMaxQueue(state) {
-    return 3 + (state.staff.cashier || 0) + (state.upgrades.seating || 0) + expansionStatus(state,this.getLocation(state).id).stage;
+    return 3 + (state.staff.cashier || 0) + (state.upgrades.seating || 0) + (state.cafeFocus?Math.min(3,Math.max(cafeTier(state)-1,state.legacyQueueBonus||0)):expansionStatus(state,this.getLocation(state).id).stage);
   }
 
   getStationCapacity(state){
@@ -129,7 +131,7 @@ export class EconomyManager {
     if((state.stations[station.id]||0)>0)return '';
     const rules={iced_latte:[10,2,0],croissant:[35,5,0],matcha:[100,10,0],frappe:[220,12,1],desserts:[950,25,1]};
     const r=rules[station.id];if(!r)return '';
-    if((state.locationIndex||0)<r[2])return 'Open '+LOCATIONS[r[2]].name;
+    if((state.locationIndex||0)<r[2])return 'Develop '+(state.cafeFocus?focusedLocation({...state,locationIndex:r[2]}).name:LOCATIONS[r[2]].name);
     if((state.totalServed||0)<r[0])return 'Serve '+r[0]+' customers';
     if((state.stations.espresso||0)<r[1])return 'Espresso Lv '+r[1];
     return '';
@@ -140,7 +142,7 @@ export class EconomyManager {
     const stages=[0,35,100,220,400,700,900,1200,2500,3500];
     const offset=({barista:0,waiter:25,cashier:40,manager:100})[def.id]||0;
     const city=level<3?0:level<8?1:Math.min(4,Math.floor(level/3));
-    if((state.locationIndex||0)<city)return 'Open '+LOCATIONS[city].name;
+    if((state.locationIndex||0)<city)return 'Develop '+(state.cafeFocus?focusedLocation({...state,locationIndex:city}).name:LOCATIONS[city].name);
     const orders=(stages[level]||0)+offset;
     return (state.totalServed||0)<orders?'Serve '+orders+' customers':'';
   }
@@ -150,7 +152,7 @@ export class EconomyManager {
     const city=state.locationIndex||0;
     const extra=city===1?Math.min(3,Math.max(0,Math.floor(((state.totalServed||0)-500)/250)+1)):0;
     const max=({beans:4+city*4+extra,machines:3+city*3+extra,decor:3+city*2+extra,seating:6})[def.id]??def.maxLevel;
-    if(level>=max&&city<4)return 'Open '+LOCATIONS[city+1].name;
+    if(level>=max&&city<4)return 'Develop '+(state.cafeFocus?focusedLocation({...state,locationIndex:city+1}).name:LOCATIONS[city+1].name);
     const orders=def.id==='seating'?([0,25,60,120,200,350][level]||0):level*level*8;
     return (state.totalServed||0)<orders?'Serve '+orders+' customers':'';
   }
@@ -172,10 +174,11 @@ export class EconomyManager {
     // Equipment speed doesn't manufacture customers. Demand grows by location
     // and a modest decor effect, with a real interval floor.
     const base=[4.0,3.65,3.25,3.5,3.7][Math.min(4,state.locationIndex||0)];
-    return Math.max(2.75,base/(1+Math.min(10,state.upgrades.decor||0)*.025));
+    return Math.max(state.cafeFocus?3.45:2.75,(state.cafeFocus?[4.6,4.35,4.15,4.0,3.85][cafeTier(state)]:base)/(1+Math.min(10,state.upgrades.decor||0)*.025));
   }
 
   getPreviousPassiveRate(state){
+    if(state.cafeFocus)return 0; // retired empire/branch passive income
     const current=state.locationIndex||0;
     let rate=0;
     for(let i=0;i<=highestOpenedLocation(state);i++){
@@ -213,7 +216,7 @@ export class EconomyManager {
 
     const managerBonus = (state.staff.manager || 0) * 0.04;
     const efficiency = Math.min(0.6, 0.25 + managerBonus);
-    const amount = Math.floor(rate * cappedSec * efficiency);
+    const amount = Math.floor(Math.min(rate * cappedSec * efficiency,state.cafeFocus?[1500,5000,14000,36000,85000][cafeTier(state)]:Infinity));
     if (amount < 5) return { eligible: false, elapsedSec: cappedSec, amount: 0, storagePct: 0, customersServed: 0 };
 
     const storagePct = Math.min(100, Math.round((cappedSec / maxOfflineSec) * 100));

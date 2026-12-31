@@ -47,7 +47,7 @@
       <div class="pill cafe-pill">
         <span id="hud-loc-icon"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#cart"></use></svg></span>
         <div class="pill-col">
-          <span class="resource-label">BrewRush · Location</span>
+          <span class="resource-label">BrewRush · Café</span>
           <span class="pill-main" id="hud-loc-name">Street Cart</span>
           <div class="mini-bar"><div class="mini-bar-fill" id="hud-xp-fill"></div></div>
         </div>
@@ -56,18 +56,18 @@
     </div>
 
     <div class="hud-group">
-      <button id="btn-empire" class="btn btn-cream empire-button" title="Open Empire View"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#empire"></use></svg><span>Empire</span></button>
-      <button id="btn-city-overview" class="btn btn-cream city-directory-button hidden" title="My City — cafés, factories and properties" aria-label="My City"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#cities"></use></svg><span>My City</span></button>
+      <button id="btn-empire" class="btn btn-cream empire-button hidden" title="Open Empire View"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#empire"></use></svg><span>Empire</span></button>
+      <button id="btn-city-overview" class="btn btn-cream city-directory-button hidden" title="Visit player cafés" aria-label="Visit cafés"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#cafe"></use></svg><span>Visit cafés</span></button>
       <button id="btn-cam-reset" class="circle-btn" title="Reset Camera" aria-label="Reset Camera"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#camera"></use></svg></button>
       <button id="btn-fullscreen" class="circle-btn hidden" aria-label="Full screen" title="Full screen" aria-pressed="false"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#fullscreen"></use></svg></button>
       <button id="btn-settings" class="circle-btn" title="Settings" aria-label="Settings"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#gear"></use></svg></button>
     </div>
   </header>
 
-  <aside id="city-directory" class="city-directory hidden" aria-label="My City directory">
-    <div class="directory-header"><div><span class="site-kicker">BREWRUSH EMPIRE</span><h2>My City</h2><p id="city-directory-summary">Your businesses</p></div><button id="city-directory-close" class="circle-btn sm-btn" aria-label="Close My City">×</button></div>
+  <aside id="city-directory" class="city-directory hidden" aria-label="Player café directory">
+    <div class="directory-header"><div><span class="site-kicker">BREWRUSH COMMUNITY</span><h2>Visit cafés</h2><p id="city-directory-summary">Real player cafés</p></div><button id="city-directory-close" class="circle-btn sm-btn" aria-label="Close My City">×</button></div>
     <div id="city-next-cafe" class="city-next-cafe"></div>
-    <div class="city-directory-tabs" role="group" aria-label="Filter city sites">
+    <div class="city-directory-tabs hidden" role="group" aria-label="Filter city sites">
       <button data-city-tab="cafes" class="active">Cafés</button><button data-city-tab="factories">Factories</button><button data-city-tab="properties">Property</button><button data-city-tab="contracts">Contracts</button><button data-city-tab="world">World</button>
     </div>
     <label class="city-lot-toggle"><input type="checkbox" id="city-show-future"> Show future lots on map</label>
@@ -101,6 +101,7 @@
     <button id="delivery-track-button" class="btn btn-cream">Follow truck</button>
     <button id="delivery-close" class="circle-btn sm-btn" aria-label="Close delivery tracker">×</button>
   </aside>
+  <button id="cafe-build-hud" class="cafe-build-hud hidden"><strong id="cafe-build-hud-name"></strong><span id="cafe-build-hud-time"></span><div class="cafe-build-meter"><i id="cafe-build-hud-fill"></i></div></button>
   <!-- Contextual Objective Banner -->
   <div id="objective-banner" class="objective-banner hidden">
     <span id="objective-text">Tap Espresso to brew!</span>
@@ -142,7 +143,7 @@
     <button class="nav-btn" data-tab="stations" aria-expanded="false"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#espresso"></use></svg><small>Stations</small></button>
     <button class="nav-btn" data-tab="staff" aria-expanded="false"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#staff"></use></svg><small>Staff</small><i class="dot hidden" id="dot-staff"></i></button>
     <button class="nav-btn" data-tab="upgrades" aria-expanded="false"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#upgrades"></use></svg><small>Upgrades</small><i class="dot hidden" id="dot-upgrades"></i></button>
-    <button class="nav-btn" data-tab="cities" aria-expanded="false"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#cities"></use></svg><small>Cities</small></button>
+    <button class="nav-btn" data-tab="build" aria-expanded="false"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#upgrades"></use></svg><small>Build</small></button>
     <button class="nav-btn" data-tab="shop" aria-expanded="false"><svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><use href="./assets/ui/icons.svg#shop"></use></svg><small>Shop</small></button>
   </nav>
 
