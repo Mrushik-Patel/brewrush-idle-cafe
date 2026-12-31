@@ -123,3 +123,6 @@ Walkers follow venue-specific sidewalk/floor elevations; their visible shoe samp
 
 ### V9.0 — real player city sharing
 World directory uses real anonymous opt-in snapshots over the network, not synthetic players. A separate read-only visual scene displays published cafés, factories and properties. Local gameplay/save remains isolated. The Node/SQLite LAN server runs on the existing port 8303; Cloudflare Worker/D1 code, migration and setup are prepared but not publicly deployed. See WORLD_VISITS.md for privacy, limits, tests and deployment gate.
+
+### V9.1 — first supply route
+The plantation can deliver a small batch of green coffee crates to each player's Cozy registry branch. The visible truck uses the municipal roads, the tracker can follow it, and the site inspector reports stock, delivery timer and cooldown. A single transactional receipt persists through reload; the inventory is bounded and preparation continues using the existing gameplay rules. Next: processing/roasting logistics, meaningful stock use, plot-by-plot branch construction and contracts. Does not alter visitor snapshots or public hosting.

@@ -171,6 +171,10 @@ export function buildCityFabric({cozy=false,overview=false}={}){
       k.box(streets,1.40,.013,.30,x+sign*3.25,.043,z+j*.63,P.paint,false);
     }
   }
+  // Light commercial access drives between the factory loading bay, existing
+  // arterial and the Cozy registry branch. Trucks do not traverse lawns.
+  k.box(streets,1.65,.04,3.85,-39.8,.14,-26.67,streetMaterial('asphalt'),false);
+  k.box(streets,1.25,.04,1.65,-28.30,.14,-10.3,streetMaterial('asphalt'),false);
   batchStreetScenery(streets,new Set());
   let count=0;
   // Every named block is independently render-culled. Leave the central cafe

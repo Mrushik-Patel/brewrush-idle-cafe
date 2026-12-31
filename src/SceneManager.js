@@ -6,6 +6,7 @@ import { buildLocationEnvironment, buildDetailedStationVisual } from './Location
 import { buildStreetCartScene, buildStreetStation, finishDetailedStation } from './StreetCartScene.js';
 import { buildDetailedLocation } from './DetailedLocations.js';
 import {buildCityFabric,tickCityFabric} from './CityFabric.js';
+import {createDeliveryTruck,createStockCrates,updateDeliveryTruck} from './DeliveryVisual.js';
 import {CITY_SITES,citySiteState,citySiteSignature,makeCitySite} from './CityEstate.js';
 import { buildEmpireDistrict } from './EmpireDistrict.js';
 import { makeOutdoorReflection, loadPhotographicSky, loadUrbanProbe } from './StreetMaterials.js';
@@ -956,6 +957,33 @@ export class SceneManager {
     }
     return true;
   }
+  syncDeliveryVisual(logistics,now,follow=false){
+    // The truck belongs to the home municipal map only, never a visited city.
+    const root=this.cityFabric,shipment=logistics?.shipment;
+    if(!root||this.districtKind==='visit')return null;
+    if(this.deliveryTruck&&this.deliveryTruck.parent!==root){
+      if(!this.deliveryTruck.userData.modelDisposed){this.deliveryTruck.parent?.remove(this.deliveryTruck);this.disposeWorld(this.deliveryTruck);}
+      this.deliveryTruck=null;
+    }
+    if(shipment){
+      if(!this.deliveryTruck){this.deliveryTruck=createDeliveryTruck();root.add(this.deliveryTruck);}
+      const position=updateDeliveryTruck(this.deliveryTruck,shipment,now);
+      if(follow){
+        this.cameraCtrl.desiredTarget.set(position.x,1.55,position.z);
+        this.cameraCtrl._clampTarget(this.cameraCtrl.desiredTarget);
+      }
+    }else if(this.deliveryTruck){
+      root.remove(this.deliveryTruck);this.disposeWorld(this.deliveryTruck);this.deliveryTruck=null;
+    }
+    const stock=logistics?.stock||0;
+    if(this.deliveryStockMesh&&(this.deliveryStockMesh.parent!==root||this.deliveryStockCount!==stock)){
+      if(!this.deliveryStockMesh.userData.modelDisposed){this.deliveryStockMesh.parent?.remove(this.deliveryStockMesh);this.disposeWorld(this.deliveryStockMesh);}
+      this.deliveryStockMesh=null;
+    }
+    if(stock>0&&!this.deliveryStockMesh){this.deliveryStockMesh=createStockCrates(stock);root.add(this.deliveryStockMesh);this.deliveryStockCount=stock;}
+    return this.deliveryTruck?.position||null;
+  }
+
   getCityMarkerProjections(state,{future=false,selected=null}={}){
     if(!this.cityFabric||!this.cityEstateMap||(this.districtScene&&this.districtKind!=='city'))return [];
     const cityMode=this.districtKind==='city'||this.cameraCtrl.zoom<.87||Math.hypot(this.cameraCtrl.target.x,this.cameraCtrl.target.z)>8;

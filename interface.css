@@ -360,3 +360,20 @@ button:focus-visible {outline:2px solid #d4b877;outline-offset:2px;}
 .world-list-header .world-status{flex:1}
 .world-list-header .btn{min-height:30px;font-size:.68rem;padding:4px 8px}
 @media(max-height:430px){.world-switcher .btn,.world-list-header .btn{min-height:25px;font-size:.62rem;padding:3px 6px}}
+
+.site-logistics{padding:8px;margin:6px 0;border:1px solid #d1b76c;background:#fff7dd;border-radius:8px;color:#4b5a39}
+.site-logistics strong{font-size:.72rem;line-height:1.2;display:block}
+.site-logistics p{font-size:.65rem;margin:5px 0}
+.site-logistics .btn.full{margin-top:2px}
+.delivery-tracker{position:fixed;z-index:28;left:max(12px,env(safe-area-inset-left));top:max(83px,calc(env(safe-area-inset-top) + 76px));width:min(345px,40vw);display:flex;align-items:center;gap:7px;padding:8px;background:linear-gradient(#126a82f5,#184761f7);border:1px solid #acdbe3;border-radius:9px;color:white;box-shadow:0 3px 0 #164354,0 6px 13px #123a5060}
+.delivery-tracker-text{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}
+.delivery-tracker-text strong{font-size:.73rem}
+.delivery-tracker-text span{font-size:.62rem;color:#dbf6f1}
+.delivery-meter{height:5px;background:#87bbcb69;border-radius:5px;overflow:hidden}
+.delivery-meter i{display:block;height:100%;background:linear-gradient(90deg,#78d6b0,#ffca55);border-radius:5px}
+.delivery-tracker .btn{min-height:33px;font-size:.67rem;padding:5px 8px;white-space:nowrap}
+.world-visit #delivery-tracker{display:none!important}
+@media(max-height:430px){.site-logistics{padding:5px;margin:4px 0}.site-logistics strong{font-size:.65rem}.site-logistics p{font-size:.58rem}.delivery-tracker{top:48px;left:6px;width:min(280px,35vw);padding:5px;gap:5px}.delivery-tracker-text strong{font-size:.63rem}.delivery-tracker-text span{font-size:.54rem}.delivery-tracker .btn{font-size:.58rem;min-height:27px;padding:3px 5px}.delivery-tracker .circle-btn{width:25px;height:25px}}
+.city-map-label[data-kind="delivery"]{background:linear-gradient(#edbc51,#ae721d);border-color:#fff2b4;color:#332809;box-shadow:0 2px 0 #75541e,0 3px 8px #332b1c55}
+.city-map-label[data-kind="delivery"] small{color:#51370c}
+.city-map-label[data-kind="delivery"]::after{background:#ae721d;border-color:#fff2b4}

@@ -24,6 +24,7 @@ import {CITY_SITES,citySiteState} from './CityEstate.js';
 import {placeCityLabels} from './CityNavigation.js';
 import {WorldDirectory} from './WorldDirectory.js';
 import {cityPreviewState} from './WorldSnapshot.js';
+import {normalizeLogistics,createShipment,receiveShipment,shipmentRequirement,shipmentProgress,STOCK_CAPACITY} from './Logistics.js';
 import { NotificationService } from './NotificationService.js';
 import { AnalyticsService } from './AnalyticsService.js';
 import { uiIcon, stationIcon, locationIcon, staffIcon, propertyIcon } from './UiIcons.js';
@@ -44,6 +45,7 @@ let selectedCitySite=null;
 let cityDirectoryOpen=false,cityDirectoryTab='cafes',showFutureCityLots=false,cityDirectorySignature='';
 const cityLabelEls=new Map();let lastCityLabelAt=-Infinity;
 let selectedVisitSite=null;
+let deliveryFollow=false,deliveryHidden=false,deliveryLastUi=0,deliverySaveRetry=0;
 const worldDirectory=new WorldDirectory({getState:()=>state,onVisit:openWorldVisit});
 
 let activeTab = null;
@@ -529,6 +531,7 @@ function closeCityDirectory(){
   sceneMgr.cameraCtrl.setPanelOpen(!!activeTab);
 }
 function openCityDirectory(tab='cafes'){
+  deliveryFollow=false;
   closeCitySite();closeManagementDrawer();
   if(!sceneMgr.cityFabric)openBusinessMap();
   if(!sceneMgr.cityFabric)return;
@@ -620,8 +623,16 @@ function syncCityLabels(now){
   if((!sceneMgr.cityFabric&&!visiting)||document.querySelector('.modal:not(.hidden)')||activeTab){layer.classList.add('hidden');return;}
   layer.classList.remove('hidden');
   const markers=visiting?sceneMgr.getVisitMarkerProjections(selectedVisitSite):sceneMgr.getCityMarkerProjections(state,{future:showFutureCityLots,selected:selectedCitySite});
+  if(!visiting&&sceneMgr.deliveryTruck?.parent===sceneMgr.cityFabric&&state.logistics?.shipment){
+    const truck=sceneMgr.deliveryTruck.position.clone();truck.y+=1.55;
+    markers.push({...sceneMgr.projectToScreen(truck),id:'delivery_truck_board',kind:'delivery',owned:true,name:'Coffee delivery',caption:state.logistics.shipment.amount+' CRATES',priority:115});
+  }
+  if(!visiting&&sceneMgr.deliveryStockMesh?.parent===sceneMgr.cityFabric&&state.logistics?.stock>0&&selectedCitySite==='cafe_cozy_cafe'){
+    const pile=sceneMgr.deliveryStockMesh.position.clone();pile.y+=1.0;
+    markers.push({...sceneMgr.projectToScreen(pile),id:'delivery_stock_board',kind:'delivery',owned:true,name:'Cozy coffee stock',caption:state.logistics.stock+' / '+STOCK_CAPACITY+' CRATES',priority:105});
+  }
   const excluded=[];
-  for(const id of ['objective-banner','district-bar','city-directory','city-site-card','world-site-card','world-visit-summary','world-visit-sites']){
+  for(const id of ['objective-banner','district-bar','city-directory','city-site-card','world-site-card','world-visit-summary','world-visit-sites','delivery-tracker']){
     const el=document.getElementById(id);if(el&&!el.classList.contains('hidden')&&el.getClientRects().length)excluded.push(el.getBoundingClientRect());
   }
   const hud=document.getElementById('hud-top').getBoundingClientRect();
@@ -633,7 +644,7 @@ function syncCityLabels(now){
   for(const m of accepted){
     visible.add(m.id);let el=cityLabelEls.get(m.id);
     if(!el){el=document.createElement('button');el.type='button';el.className='city-map-label';el.dataset.markerId=m.id;el.append(document.createElement('small'),document.createElement('strong'));
-      el.onclick=()=>m.id.startsWith('visit_')?inspectVisitSite(m.id.slice(6)):m.id==='active_cafe_board'?returnFromCityDirectory():selectCitySite(m.id);layer.appendChild(el);cityLabelEls.set(m.id,el);}
+      el.onclick=()=>m.id==='delivery_stock_board'?selectCitySite('cafe_cozy_cafe'):m.id==='delivery_truck_board'?followShipment():m.id.startsWith('visit_')?inspectVisitSite(m.id.slice(6)):m.id==='active_cafe_board'?returnFromCityDirectory():selectCitySite(m.id);layer.appendChild(el);cityLabelEls.set(m.id,el);}
     el.classList.remove('hidden');el.dataset.kind=m.kind;el.classList.toggle('future',!m.owned);el.classList.toggle('selected',m.id===selectedCitySite||m.id==='visit_'+selectedVisitSite);
     if(el.firstChild.textContent!==m.caption)el.firstChild.textContent=m.caption;
     if(el.lastChild.textContent!==m.name)el.lastChild.textContent=m.name;
@@ -644,6 +655,7 @@ function syncCityLabels(now){
 }
 
 function openWorldVisit({city,snapshot}){
+  deliveryFollow=false;
   const preview=cityPreviewState(snapshot);
   closeCitySite();closeManagementDrawer();
   sceneMgr.enterWorldVisit(preview);selectedVisitSite=null;
@@ -700,6 +712,68 @@ function changeManagedCafe(index,build=false){
   renderAll();return true;
 }
 
+function renderSiteLogistics(site,status){
+  const block=document.getElementById('city-site-logistics'),btn=document.getElementById('city-site-dispatch');
+  const plantation=site.id==='fac_plantation',cozy=site.id==='cafe_cozy_cafe';
+  block.classList.toggle('hidden',!status.owned||(!plantation&&!cozy));
+  if(!status.owned||(!plantation&&!cozy))return;
+  const l=normalizeLogistics(state.logistics),job=l.shipment,now=Date.now();
+  document.getElementById('city-site-stock').textContent='Cozy café coffee stock: '+l.stock+' / '+STOCK_CAPACITY+' crates';
+  const req=shipmentRequirement(state,now);
+  const msg=job?'In transit · '+job.amount+' crates · '+Math.ceil(Math.max(0,job.arriveAt-now)/1000)+'s left':req||'Ready to dispatch harvest crates to Cozy Cafe.';
+  document.getElementById('city-site-delivery-status').textContent=msg;
+  btn.textContent=job?'Track shipment':req?'Delivery unavailable':'Dispatch coffee';
+  btn.disabled=!job&&!!req;
+  btn.onclick=()=>job?followShipment():dispatchShipment();
+}
+function dispatchShipment(){
+  const logistics=createShipment(state,Date.now());
+  if(!logistics){showToast(shipmentRequirement(state)||'Shipment unavailable');return;}
+  const next={...state,logistics};
+  if(!saveMgr.save(next)){showToast('Could not save shipment. Nothing was dispatched.');return;}
+  state=next;deliveryHidden=false;showToast('Coffee truck loading '+logistics.shipment.amount+' crates');
+  followShipment();renderAll();
+}
+function followShipment(){
+  if(!state.logistics?.shipment)return;
+  if(sceneMgr.districtKind==='visit')return;
+  closeCitySite();closeManagementDrawer();openBusinessMap();
+  deliveryHidden=false;deliveryFollow=true;
+  const pos=sceneMgr.syncDeliveryVisual(state.logistics,Date.now(),false);
+  if(pos){sceneMgr.cameraCtrl.focusOn({x:pos.x,y:1.55,z:pos.z},.82);sceneMgr.cameraCtrl.target.copy(sceneMgr.cameraCtrl.desiredTarget);sceneMgr.cameraCtrl._updateCameraPos();}
+  updateDeliveryHud(Date.now(),true);
+}
+function updateDeliveryHud(now,force=false){
+  if(!force&&now-deliveryLastUi<250)return;deliveryLastUi=now;
+  const l=normalizeLogistics(state.logistics),job=l.shipment,recent=l.lastReceipt&&now>=l.lastReceipt.at&&now-l.lastReceipt.at<12000;
+  const bar=document.getElementById('delivery-tracker');
+  const hidden=sceneMgr.districtKind==='visit'||deliveryHidden||(!job&&!recent);
+  bar.classList.toggle('hidden',hidden);if(hidden)return;
+  const fraction=job?shipmentProgress(job,now):1,stage=job?(fraction<.08?'Loading':fraction>.90?'Unloading':'On the road'):'Delivered';
+  document.getElementById('delivery-tracker-title').textContent=stage+' · '+(job?.amount||l.lastReceipt.amount)+' coffee crates';
+  document.getElementById('delivery-tracker-status').textContent=job?'Plantation → Cozy Cafe · '+Math.ceil(Math.max(0,job.arriveAt-now)/1000)+'s':'Cozy stock '+l.stock+' / '+STOCK_CAPACITY;
+  document.getElementById('delivery-meter-fill').style.width=Math.round(fraction*100)+'%';
+  const button=document.getElementById('delivery-track-button');
+  button.textContent=job?(deliveryFollow?'Stop following':'Follow truck'):'View stock';
+  button.onclick=()=>{if(job){if(deliveryFollow){deliveryFollow=false;updateDeliveryHud(Date.now(),true);}else followShipment();}else selectCitySite('cafe_cozy_cafe');};
+}
+function tickLogistics(now){
+  if(deliveryFollow&&(sceneMgr.cameraCtrl.isDragging||sceneMgr.districtKind==='visit'))deliveryFollow=false;
+  if(now>=deliverySaveRetry){
+    const receipt=receiveShipment(state.logistics,now);
+    if(receipt){
+      const next={...state,logistics:receipt};
+      if(saveMgr.save(next)){
+        state=next;deliveryFollow=false;deliveryHidden=false;
+        showToast('Delivery received: +'+receipt.lastReceipt.amount+' coffee crates');
+      }else deliverySaveRetry=now+1000;
+    }
+  }
+  // Avoid rebuilding visual state when a city is not currently rendered.
+  if(sceneMgr.cityFabric)sceneMgr.syncDeliveryVisual(state.logistics,now,deliveryFollow);
+  updateDeliveryHud(now);
+}
+document.getElementById('delivery-close').onclick=()=>{deliveryHidden=true;deliveryFollow=false;updateDeliveryHud(Date.now(),true);};
 function renderSelectedCitySite(){
   if(!selectedCitySite)return;
   const site=CITY_SITES.find(s=>s.id===selectedCitySite);if(!site||!sceneMgr.cityFabric){closeCitySite();return;}
@@ -731,6 +805,8 @@ function renderSelectedCitySite(){
   document.getElementById('city-site-status').textContent=status;
   document.getElementById('city-site-detail').textContent=detail;
   action.textContent=button;action.disabled=disabled;action.onclick=run;
+  document.getElementById('city-site-return').classList.toggle('hidden',site.kind==='cafes'&&s.active);
+  renderSiteLogistics(site,s);
 }
 function openBusinessMap(builtId=null){
   if(!sceneMgr.cityFabric){
@@ -741,6 +817,7 @@ function openBusinessMap(builtId=null){
   }else sceneMgr.syncCityEstate(state,builtId);
 }
 function selectCitySite(id,{focus=true}={}){
+  deliveryFollow=false;
   if(!CITY_SITES.some(s=>s.id===id))return false;
   if(!sceneMgr.cityFabric)openBusinessMap();
   if(!sceneMgr.cityFabric)return false;
@@ -926,6 +1003,7 @@ document.getElementById('btn-city-overview').addEventListener('click', () => {
   audio.playClick();if(cityDirectoryOpen)closeCityDirectory();else openCityDirectory('cafes');
 });
 document.getElementById('btn-cam-reset').addEventListener('click', () => {
+  deliveryFollow=false;
   closeCitySite();closeCityDirectory();
   audio.playClick();
   sceneMgr.cameraCtrl.reset();
@@ -1068,7 +1146,7 @@ document.querySelectorAll('[data-lighting]').forEach(b=>{
 });
 document.getElementById('btn-reset-save').addEventListener('click', () => {
   if (!window.confirm('Reset all café progress on this device? This cannot be undone.')) return;
-  state = saveMgr.reset();
+  state = saveMgr.reset();deliveryFollow=false;deliveryHidden=false;
   closeCitySite();closeCityDirectory();
   sceneMgr.setLighting(state.settings.lighting);
   customerMgr.clear();
@@ -1113,6 +1191,7 @@ function loop(now) {
 
   customerMgr.update(dt, state, economy.getMaxQueue(state), speedMult, stationMgr);
   staffMgr.update(dt, state, speedMult);
+  tickLogistics(Date.now());
   sceneMgr.update(dt);
   syncOverlays();syncCityLabels(now);
 
@@ -1149,6 +1228,7 @@ function openEmpireDistrict(kind,builtId=null){
   document.getElementById('district-bar').classList.remove('hidden');
 }
 function returnToCafe(){
+  deliveryFollow=false;
   closeCitySite();closeCityDirectory();closeVisitSite();sceneMgr.exitDistrict();
   document.body.classList.remove('world-visit');
   document.getElementById('world-visit-summary').classList.add('hidden');

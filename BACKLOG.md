@@ -29,3 +29,5 @@
 - [ ] Owner-approved Free Worker/D1 deployment, production origins, live remote-device acceptance, privacy and age-audience review, quotas/abuse protection and recovery.
 - [ ] Integrated logistics: visible plantation-to-café delivery with one idempotent stock receipt; preserve current passive income, then expand the chain.
 - [ ] Plot-by-plot branch growth, daily contracts and city events, collectible décor; opt-in friends and likes after authentication and abuse safeguards.
+- [x] V9.1: physically visible first plantation-to-Cozy truck route, private bounded stock, persistent shipment and one receipt.
+- [ ] Turn starter stock into a broader processing/roasting supply chain and meaningful demand/contracts; add more branch construction stages and logistics routes. Avoid introducing a hard stop to legacy café operations.

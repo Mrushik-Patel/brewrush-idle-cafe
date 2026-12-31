@@ -76,6 +76,11 @@
   <aside id="city-site-card" class="city-site-card hidden" aria-label="Selected business plot">
     <div class="city-site-heading"><span class="site-kicker" id="city-site-kind">YOUR CITY</span><button id="city-site-close" class="circle-btn sm-btn" aria-label="Close site">×</button></div>
     <h3 id="city-site-name"></h3><p id="city-site-status"></p><p id="city-site-detail"></p>
+    <div id="city-site-logistics" class="site-logistics hidden">
+      <strong id="city-site-stock">Coffee shipment</strong>
+      <p id="city-site-delivery-status"></p>
+      <button id="city-site-dispatch" class="btn btn-amber full">Dispatch coffee</button>
+    </div>
     <button id="city-site-action" class="btn btn-sage full"></button>
     <button id="city-site-return" class="btn btn-cream full">Return to current café</button>
   </aside>
@@ -89,6 +94,11 @@
     <div class="city-site-heading"><span class="site-kicker">VISITING · READ ONLY</span><button id="world-site-close" class="circle-btn sm-btn" aria-label="Close visited site">×</button></div>
     <h3 id="world-site-title"></h3><p id="world-site-detail"></p>
     <p>Snapshot of this player's shared city. Your own progress is separate.</p>
+  </aside>
+  <aside id="delivery-tracker" class="delivery-tracker hidden" aria-label="Coffee delivery tracking">
+    <div class="delivery-tracker-text"><strong id="delivery-tracker-title">Coffee shipment</strong><span id="delivery-tracker-status"></span><div class="delivery-meter"><i id="delivery-meter-fill"></i></div></div>
+    <button id="delivery-track-button" class="btn btn-cream">Follow truck</button>
+    <button id="delivery-close" class="circle-btn sm-btn" aria-label="Close delivery tracker">×</button>
   </aside>
   <!-- Contextual Objective Banner -->
   <div id="objective-banner" class="objective-banner hidden">

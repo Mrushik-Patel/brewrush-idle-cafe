@@ -76,3 +76,8 @@
 - World directory supports opt-in publishing of bounded visual portfolios, browse/pagination, visit by city code, snapshot refresh and removal. A generated private capability controls changes; public city IDs cannot overwrite other cities.
 - Rendered an isolated visitor scene using the player's own shared café/factory/property levels, visible site boards, read-only site details and Return home. Existing home state, stations, offline income and local save namespace are unchanged.
 - Existing solo static launch still works. No public backend, paid service or Android release has been deployed.
+
+## V9.1 — first physical coffee delivery
+- Owned Coffee Plantation and Cozy Cafe unlock a starter freight route. Dispatch from either site's inspector, see a loaded 3D truck use the loading access drive, connected city roads and branch delivery bay, and track loading/transit/unloading. Coffee crates visibly accumulate at the Cozy registry plot.
+- Shipment is a bounded stateful delivery (42 seconds, at most one active, three-minute dispatch interval, 180-crate storage capacity), not a second simulation or cash exploit. Arrival and receipt are saved atomically and reload cannot double-credit; the old local save migrates without resets.
+- The new stock ledger is for the staged logistics system, not a mandatory brewing gate. Existing sales, passive income, cash/gems and world-visit isolation are unchanged. Consumption, further processing, deliveries and contracts remain later stages.
